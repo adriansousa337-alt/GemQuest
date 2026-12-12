@@ -526,7 +526,7 @@ fun GemQuestGame() {
                                                 },
                                                 label="gem-change"
                                             ) { face ->
-                                                GemVisual(Match3Engine.display(face), largeText, Modifier.fillMaxSize().padding(4.dp), face.contains("~") || face == "🌈")
+                                                GemVisual(Match3Engine.display(face), largeText, Modifier.fillMaxSize().padding(3.dp), face.contains("~") || face == "🌈", originalTile = face)
                                             }
                                         }
                                 }
@@ -602,91 +602,137 @@ fun GemQuestGame() {
 }
 
 
-@Composable private fun GemVisual(face: String, largeText: Boolean, modifier: Modifier = Modifier, isSpecial: Boolean = false) {
+@Composable @Composable
+private fun GemVisual(
+    face: String,
+    largeText: Boolean,
+    modifier: Modifier = Modifier,
+    isSpecial: Boolean = false,
+    originalTile: String = face
+) {
     if (face.isBlank()) { Spacer(modifier); return }
-    val base = when (face) {
-        "💎" -> Color(0xFF36D9F5)
+    val gem = originalTile.substringBefore("~")
+    val specialKind = originalTile.substringAfter("~", "")
+    val base = when (gem) {
+        "💎" -> Color(0xFF35DDF5)
         "🔥" -> Color(0xFFFF7048)
-        "💧" -> Color(0xFF438BFF)
+        "💧" -> Color(0xFF438CFF)
         "🌿" -> Color(0xFF62D66F)
         "⚡" -> Color(0xFFFFD23F)
         "🔮" -> Color(0xFFB47AFF)
-        "💥" -> Color(0xFFFF8A48)
-        "🌈" -> Color(0xFFB68CFF)
-        "✨" -> Color(0xFFFFE58A)
+        "🌈" -> Color(0xFFFF78D1)
         else -> Color(0xFF8CD8E8)
     }
-    val rune = when(face) {
-        "💎" -> "✦"; "🔥" -> "♨"; "💧" -> "●"; "🌿" -> "❧"
-        "⚡" -> "ϟ"; "🔮" -> "✧"; "💥" -> "✹"; "🌈" -> "✦"; else -> "✧"
+    val rune = when {
+        specialKind == "H" || specialKind == "V" -> "ϟ"
+        specialKind == "B" -> "✹"
+        gem == "💎" -> "✦"
+        gem == "🔥" -> "♨"
+        gem == "💧" -> "●"
+        gem == "🌿" -> "❧"
+        gem == "⚡" -> "ϟ"
+        gem == "🔮" -> "✧"
+        gem == "🌈" -> "✺"
+        else -> "✧"
     }
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(1.dp)) {
-            val w=size.width; val h=size.height
-            val shape=Path().apply {
-                when(face) {
+            val w = size.width
+            val h = size.height
+            val shape = Path().apply {
+                when (gem) {
                     "🔥" -> {
-                        moveTo(w*.50f,h*.04f); cubicTo(w*.63f,h*.23f,w*.91f,h*.35f,w*.83f,h*.65f)
-                        cubicTo(w*.78f,h*.91f,w*.61f,h*.98f,w*.43f,h*.94f)
-                        cubicTo(w*.13f,h*.88f,w*.08f,h*.62f,w*.25f,h*.40f)
-                        cubicTo(w*.27f,h*.58f,w*.42f,h*.54f,w*.40f,h*.34f)
-                        cubicTo(w*.49f,h*.24f,w*.48f,h*.14f,w*.50f,h*.04f); close()
+                        moveTo(w*.50f,h*.035f)
+                        cubicTo(w*.63f,h*.22f,w*.94f,h*.37f,w*.82f,h*.68f)
+                        cubicTo(w*.75f,h*.94f,w*.60f,h*.99f,w*.43f,h*.95f)
+                        cubicTo(w*.12f,h*.88f,w*.07f,h*.62f,w*.25f,h*.39f)
+                        cubicTo(w*.27f,h*.57f,w*.42f,h*.54f,w*.40f,h*.32f)
+                        cubicTo(w*.48f,h*.23f,w*.47f,h*.13f,w*.50f,h*.035f)
+                        close()
                     }
                     "💧" -> {
-                        moveTo(w*.50f,h*.03f); cubicTo(w*.65f,h*.28f,w*.91f,h*.55f,w*.84f,h*.73f)
-                        cubicTo(w*.79f,h*.93f,w*.65f,h*.98f,w*.50f,h*.98f)
-                        cubicTo(w*.30f,h*.98f,w*.13f,h*.85f,w*.15f,h*.65f)
-                        cubicTo(w*.17f,h*.48f,w*.38f,h*.20f,w*.50f,h*.03f); close()
+                        moveTo(w*.50f,h*.025f)
+                        cubicTo(w*.64f,h*.26f,w*.91f,h*.53f,w*.84f,h*.75f)
+                        cubicTo(w*.77f,h*.96f,w*.63f,h*.99f,w*.50f,h*.99f)
+                        cubicTo(w*.29f,h*.99f,w*.12f,h*.84f,w*.15f,h*.65f)
+                        cubicTo(w*.17f,h*.46f,w*.37f,h*.19f,w*.50f,h*.025f)
+                        close()
                     }
                     "🌿" -> {
-                        moveTo(w*.50f,h*.04f); cubicTo(w*.94f,h*.17f,w*.97f,h*.64f,w*.52f,h*.95f)
-                        cubicTo(w*.08f,h*.79f,w*.03f,h*.29f,w*.50f,h*.04f); close()
+                        moveTo(w*.50f,h*.035f)
+                        cubicTo(w*.94f,h*.16f,w*.97f,h*.63f,w*.52f,h*.96f)
+                        cubicTo(w*.08f,h*.81f,w*.03f,h*.28f,w*.50f,h*.035f)
+                        close()
                     }
                     "⚡" -> {
-                        moveTo(w*.58f,h*.02f); lineTo(w*.20f,h*.56f); lineTo(w*.45f,h*.56f)
-                        lineTo(w*.34f,h*.98f); lineTo(w*.83f,h*.36f); lineTo(w*.56f,h*.38f); close()
+                        moveTo(w*.59f,h*.02f); lineTo(w*.20f,h*.56f)
+                        lineTo(w*.45f,h*.56f); lineTo(w*.34f,h*.98f)
+                        lineTo(w*.84f,h*.35f); lineTo(w*.56f,h*.38f); close()
                     }
-                    "🔮" -> {
-                        moveTo(w*.50f,h*.04f); cubicTo(w*.78f,h*.04f,w*.96f,h*.25f,w*.96f,h*.50f)
-                        cubicTo(w*.96f,h*.77f,w*.76f,h*.96f,w*.50f,h*.96f)
-                        cubicTo(w*.23f,h*.96f,w*.04f,h*.77f,w*.04f,h*.50f)
-                        cubicTo(w*.04f,h*.24f,w*.23f,h*.04f,w*.50f,h*.04f); close()
-                    }
-                    "💥" -> {
-                        for(i in 0 until 12) {
-                            val angle=(-Math.PI/2.0)+i*Math.PI/6.0
-                            val radius=if(i%2==0).49 else .34
-                            val x=(w*(.5+ kotlin.math.cos(angle)*radius)).toFloat()
-                            val y=(h*(.5+ kotlin.math.sin(angle)*radius)).toFloat()
-                            if(i==0) moveTo(x,y) else lineTo(x,y)
-                        }; close()
-                    }
-                    "🌈" -> {
-                        moveTo(w*.50f,h*.04f); cubicTo(w*.80f,h*.04f,w*.96f,h*.27f,w*.96f,h*.52f)
-                        cubicTo(w*.96f,h*.79f,w*.75f,h*.96f,w*.50f,h*.96f)
-                        cubicTo(w*.24f,h*.96f,w*.04f,h*.78f,w*.04f,h*.52f)
-                        cubicTo(w*.04f,h*.27f,w*.21f,h*.04f,w*.50f,h*.04f); close()
+                    "🔮", "🌈" -> {
+                        moveTo(w*.50f,h*.035f)
+                        cubicTo(w*.78f,h*.035f,w*.96f,h*.24f,w*.96f,h*.50f)
+                        cubicTo(w*.96f,h*.77f,w*.76f,h*.965f,w*.50f,h*.965f)
+                        cubicTo(w*.23f,h*.965f,w*.04f,h*.77f,w*.04f,h*.50f)
+                        cubicTo(w*.04f,h*.24f,w*.22f,h*.035f,w*.50f,h*.035f)
+                        close()
                     }
                     else -> {
-                        moveTo(w*.50f,h*.03f); lineTo(w*.88f,h*.24f); lineTo(w*.96f,h*.50f)
-                        lineTo(w*.50f,h*.97f); lineTo(w*.04f,h*.50f); lineTo(w*.13f,h*.24f); close()
+                        moveTo(w*.50f,h*.025f); lineTo(w*.88f,h*.24f)
+                        lineTo(w*.97f,h*.50f); lineTo(w*.50f,h*.975f)
+                        lineTo(w*.035f,h*.50f); lineTo(w*.13f,h*.24f); close()
                     }
                 }
             }
-            drawCircle(base.copy(alpha=.28f),radius=w*.49f)
-            drawPath(shape,Brush.linearGradient(listOf(Color.White.copy(alpha=.98f),base,base.copy(red=base.red*.48f,green=base.green*.48f,blue=base.blue*.62f))))
-            val shine=Path().apply {
-                moveTo(w*.15f,h*.23f); lineTo(w*.50f,h*.07f); lineTo(w*.84f,h*.23f)
-                lineTo(w*.50f,h*.40f); close()
+            drawCircle(base.copy(alpha = .28f), radius = w*.48f)
+            drawPath(
+                shape,
+                Brush.linearGradient(
+                    listOf(Color.White.copy(alpha=.98f), base.copy(alpha=.98f),
+                        Color(base.red*.48f, base.green*.48f, base.blue*.62f, 1f))
+                )
+            )
+            val topFacet = Path().apply {
+                moveTo(w*.14f,h*.24f); lineTo(w*.50f,h*.075f)
+                lineTo(w*.86f,h*.24f); lineTo(w*.50f,h*.42f); close()
             }
-            drawPath(shine,Color.White.copy(alpha=.36f))
-            drawLine(Color.White.copy(alpha=.86f),Offset(w*.22f,h*.25f),Offset(w*.39f,h*.17f),strokeWidth=w*.055f)
-            drawCircle(Color.White.copy(alpha=.24f),radius=w*.045f,center=Offset(w*.72f,h*.30f))
+            drawPath(topFacet, Color.White.copy(alpha=.42f))
+            val leftFacet = Path().apply {
+                moveTo(w*.14f,h*.24f); lineTo(w*.50f,h*.42f)
+                lineTo(w*.50f,h*.94f); lineTo(w*.08f,h*.50f); close()
+            }
+            drawPath(leftFacet, Color.White.copy(alpha=.13f))
+            val rightFacet = Path().apply {
+                moveTo(w*.86f,h*.24f); lineTo(w*.50f,h*.42f)
+                lineTo(w*.50f,h*.94f); lineTo(w*.94f,h*.50f); close()
+            }
+            drawPath(rightFacet, Color.Black.copy(alpha=.10f))
+            drawPath(shape, Color.White.copy(alpha=.54f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width=w*.025f))
+            drawLine(Color.White.copy(alpha=.92f), Offset(w*.22f,h*.25f),
+                Offset(w*.39f,h*.17f), strokeWidth=w*.055f)
+            drawCircle(Color.White.copy(alpha=.52f), radius=w*.035f, center=Offset(w*.72f,h*.29f))
+            if (gem == "🌈") {
+                drawCircle(Color(0xFFFFE47A), radius=w*.13f, center=Offset(w*.5f,h*.5f))
+                drawCircle(Color.White.copy(alpha=.85f), radius=w*.055f, center=Offset(w*.5f,h*.5f))
+            }
+            if (isSpecial) {
+                drawCircle(Color(0xFFFFE38A).copy(alpha=.9f), radius=w*.49f,
+                    style=androidx.compose.ui.graphics.drawscope.Stroke(width=w*.045f))
+            }
         }
-        Text(rune,color=Color.White.copy(alpha=.94f),fontSize=if(largeText) 22.sp else 17.sp,fontWeight=FontWeight.Black)
-        if(isSpecial) {
-            Box(Modifier.fillMaxSize().padding(1.dp),contentAlignment=Alignment.TopEnd) {
-                Text("✦",color=Color(0xFFFFF2A1),fontSize=if(largeText) 12.sp else 10.sp,fontWeight=FontWeight.Black)
+        Text(
+            rune,
+            color = Color.White.copy(alpha=.96f),
+            fontSize = if (largeText) 20.sp else 15.sp,
+            fontWeight = FontWeight.Black
+        )
+        if (isSpecial) {
+            Box(Modifier.fillMaxSize().padding(1.dp), contentAlignment=Alignment.TopEnd) {
+                Box(Modifier.size(if (largeText) 13.dp else 11.dp)
+                    .background(Color(0xFFFFE38A), CircleShape), contentAlignment=Alignment.Center) {
+                    Text("✦", color=Color(0xFF52316F), fontSize=8.sp, fontWeight=FontWeight.Black)
+                }
             }
         }
     }
@@ -767,17 +813,37 @@ private fun chapterName(level: Int): String = when (((level - 1) / 20) % 10) {
     8 -> "Terra das Sombras"
     else -> "Castelo Celestial"
 }
-private fun chapterPalette(level: Int): List<Color> = when (((level - 1) / 20) % 10) {
-    0 -> listOf(Color(0xFF102D3B), Color(0xFF155B55), Color(0xFF102A46), Color(0xFF091A31))
-    1 -> listOf(Color(0xFF182C58), Color(0xFF345A8C), Color(0xFF34275F), Color(0xFF101A3B))
-    2 -> listOf(Color(0xFF54233C), Color(0xFF9A493B), Color(0xFF4A244E), Color(0xFF1C1838))
-    3 -> listOf(Color(0xFF0A4963), Color(0xFF167F91), Color(0xFF164D79), Color(0xFF0A2448))
-    4 -> listOf(Color(0xFF27356C), Color(0xFF526FB0), Color(0xFF373E83), Color(0xFF151C46))
-    5 -> listOf(Color(0xFF3D285E), Color(0xFF80528D), Color(0xFF354B78), Color(0xFF171E43))
-    6 -> listOf(Color(0xFF343D58), Color(0xFF657B91), Color(0xFF3B5274), Color(0xFF171F39))
-    7 -> listOf(Color(0xFF654B24), Color(0xFFB17A35), Color(0xFF72513E), Color(0xFF281D39))
-    8 -> listOf(Color(0xFF241E48), Color(0xFF573B76), Color(0xFF382B67), Color(0xFF10152F))
-    else -> listOf(Color(0xFF1E4166), Color(0xFF5C83B0), Color(0xFF594F91), Color(0xFF151B43))
+private fun chapterPalette(level: Int): List<Color> {
+    val chapter = ((level - 1) / 20) % 10
+    val variation = ((level - 1) % 20) / 5
+    val worlds = listOf(
+        listOf(0xFF102D3B,0xFF155B55,0xFF102A46,0xFF091A31),
+        listOf(0xFF182C58,0xFF345A8C,0xFF34275F,0xFF101A3B),
+        listOf(0xFF54233C,0xFF9A493B,0xFF4A244E,0xFF1C1838),
+        listOf(0xFF0A4963,0xFF167F91,0xFF164D79,0xFF0A2448),
+        listOf(0xFF27356C,0xFF526FB0,0xFF373E83,0xFF151C46),
+        listOf(0xFF3D285E,0xFF80528D,0xFF354B78,0xFF171E43),
+        listOf(0xFF343D58,0xFF657B91,0xFF3B5274,0xFF171F39),
+        listOf(0xFF654B24,0xFFB17A35,0xFF72513E,0xFF281D39),
+        listOf(0xFF241E48,0xFF573B76,0xFF382B67,0xFF10152F),
+        listOf(0xFF1E4166,0xFF5C83B0,0xFF594F91,0xFF151B43)
+    )
+    val base = worlds[chapter]
+    val shifts = listOf(
+        listOf(0x00000000,0x00000000,0x00000000,0x00000000),
+        listOf(0x000B0A10,0x00140A00,0x00070C12,0x00000008),
+        listOf(0x00000C12,0x00001A08,0x000B0614,0x0000000D),
+        listOf(0x00100A00,0x00000B18,0x00120A00,0x000A0010)
+    )
+    return base.mapIndexed { index, color ->
+        val c = Color(color.toLong())
+        val tint = when (variation) {
+            1 -> if (index % 2 == 0) Color(0xFF2A315B) else Color(0xFF1C5B69)
+            2 -> if (index % 2 == 0) Color(0xFF4B2D66) else Color(0xFF183F5A)
+            else -> Color.Transparent
+        }
+        if (variation == 0 || variation == 3) c else androidx.compose.ui.graphics.lerp(c, tint, if (variation == 1) .10f else .16f)
+    }
 }
 private fun targetFor(level:Int)=800+(level-1)*100+((level-1)/10)*250
 private fun collectGoal(level:Int)=10+level/5
@@ -787,7 +853,7 @@ private fun loadSavedBoard(encoded: String?): List<List<String>> {
     if (encoded.isNullOrBlank()) return Match3Engine.newBoard()
     return runCatching {
         val rows = encoded.split("|").map { row -> row.split(",") }
-        if (rows.size == 8 && rows.all { it.size == 8 }) rows else Match3Engine.newBoard()
+        if (rows.size == 8 && rows.all { it.size == 8 } && rows.flatten().all { it in gems || it == "🌈" || it.endsWith("~H") || it.endsWith("~V") || it.endsWith("~B") }) rows else Match3Engine.newBoard()
     }.getOrElse { Match3Engine.newBoard() }
 }
 /*

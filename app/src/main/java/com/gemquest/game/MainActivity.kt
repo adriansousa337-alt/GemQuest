@@ -100,7 +100,7 @@ fun GemQuestGame() {
     var shuffle by remember { mutableIntStateOf(prefs.getInt("shuffle", 3)) }
     var rainbow by remember { mutableIntStateOf(prefs.getInt("rainbow", 1)) }
     var musicOn by remember { mutableStateOf(prefs.getBoolean("music", true)) }
-    var effectsOn by remember { mutableStateOf(prefs.getBoolean("effects", true)) }
+    var effectsOn by remember { mutableStateOf(prefs.getBoolean("effects", false)) }
     var largeText by remember { mutableStateOf(prefs.getBoolean("large_text", false)) }
     var highContrast by remember { mutableStateOf(prefs.getBoolean("high_contrast", false)) }
     var reduceMotion by remember { mutableStateOf(prefs.getBoolean("reduce_motion", false)) }
@@ -116,6 +116,7 @@ fun GemQuestGame() {
     var selected by remember { mutableStateOf<Pair<Int,Int>?>(null) }
     var activePower by remember { mutableStateOf("") }
     var invalidSwapInProgress by remember { mutableStateOf(false) }
+    var isResolving by remember { mutableStateOf(false) }
     var levelFinished by remember { mutableStateOf(false) }
     var showTutorial by remember { mutableStateOf(!prefs.getBoolean("tutorial_seen", false)) }
 
@@ -152,41 +153,61 @@ fun GemQuestGame() {
         }
         save()
     }
+    suspend fun animateResult(result: Match3Engine.Result) {
+        if (result.animationFrames.isEmpty()) {
+            board = result.board
+            return
+        }
+        for (frame in result.animationFrames) {
+            board = frame
+            delay(if (reduceMotion) 18 else 78)
+        }
+        board = result.board
+    }
+
     fun makeMove(fr:Int,fc:Int,tr:Int,tc:Int) {
-        if(levelFinished || moves<=0 || invalidSwapInProgress || fr !in 0..7 || fc !in 0..7 || tr !in 0..7 || tc !in 0..7 || abs(fr-tr)+abs(fc-tc)!=1) return
+        if(levelFinished || moves<=0 || invalidSwapInProgress || isResolving ||
+            fr !in 0..7 || fc !in 0..7 || tr !in 0..7 || tc !in 0..7 ||
+            abs(fr-tr)+abs(fc-tc)!=1) return
         val original=board
         val result=Match3Engine.swap(original,fr,fc,tr,tc)
         if(result.valid && result.points>0) {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            board=result.board
-            if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
-            audio.play("swap")
-            if (result.cascades > 1) audio.play("cascade") else audio.play("match")
-            if (result.specialCreated != null) audio.play("special")
-            val gained=result.points
-            score+=gained; coins+=maxOf(1,result.removed/2); moves--
-            message=when {
-                result.specialCreated=="🌈" -> "BOMBA DE COR! Limpa todas as pedras da mesma cor!"
-                result.specialCreated?.endsWith("~B")==true -> "EXPLOSÃO EM ÁREA! Especial em L/T criado!"
-                result.specialCreated?.endsWith("~H")==true || result.specialCreated?.endsWith("~V")==true -> "RAIO ELEMENTAL! Linha ou coluna especial criada!"
-                result.cascades>1 -> "MEGA CASCATA x${result.cascades}! +$gained pontos!"
-                else -> "Combinação mágica! +$gained pontos!"
+            isResolving=true
+            val preview=original.map { it.toMutableList() }.toMutableList()
+            val temp=preview[fr][fc]; preview[fr][fc]=preview[tr][tc]; preview[tr][tc]=temp
+            board=preview.map { it.toList() }
+            selected=null
+            scope.launch {
+                delay(if(reduceMotion) 1 else 115)
+                animateResult(result)
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
+                if (result.specialCreated != null) audio.play("special")
+                else if (result.cascades > 1) audio.play("cascade")
+                else audio.play("match")
+                val gained=result.points
+                score+=gained; coins+=maxOf(1,result.removed/2); moves--
+                message=when {
+                    result.specialCreated=="🌈" -> "BOMBA DE COR! Limpa todas as pedras da mesma cor!"
+                    result.specialCreated?.endsWith("~B")==true -> "EXPLOSÃO EM ÁREA! Especial em L/T criado!"
+                    result.specialCreated?.endsWith("~H")==true || result.specialCreated?.endsWith("~V")==true -> "RAIO ELEMENTAL! Linha ou coluna especial criada!"
+                    result.cascades>1 -> "MEGA CASCATA x${result.cascades}! +$gained pontos!"
+                    else -> "Combinação mágica! +$gained pontos!"
+                }
+                popup=if(result.cascades>1) "🔥 CASCATA x${result.cascades}  +$gained" else "✨ +$gained PONTOS   🪙"
+                if(score>best) best=score
+                save()
+                isResolving=false
+                if(goalIsComplete() || moves<=0) finishLevel()
             }
-            popup=if(result.cascades>1) "🔥 CASCATA x${result.cascades}  +$gained" else "✨ +$gained PONTOS   🪙"
-            if(score>best) best=score
-            save()
-            if(goalIsComplete() || moves<=0) finishLevel()
         } else {
-            // Visual swap and automatic return: an invalid attempt never spends a move.
             invalidSwapInProgress=true
             val preview=original.map { it.toMutableList() }.toMutableList()
             val temp=preview[fr][fc]; preview[fr][fc]=preview[tr][tc]; preview[tr][tc]=temp
             board=preview.map { it.toList() }
-            audio.play("swap")
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             message="Essa troca não combinou. Tente outra — nenhuma jogada foi perdida."
             scope.launch {
-                delay(190)
+                delay(if(reduceMotion) 50 else 190)
                 board=original
                 invalidSwapInProgress=false
             }
@@ -194,37 +215,49 @@ fun GemQuestGame() {
         selected=null
     }
     fun useHammerAt(r:Int,c:Int) {
-        if(levelFinished || activePower!="hammer" || hammer<=0 || moves<=0) return
+        if(levelFinished || isResolving || activePower!="hammer" || hammer<=0 || moves<=0) return
         val result=Match3Engine.useHammer(board,r,c)
-        board=result.board
-        if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
-        audio.play("special")
-        score+=result.points; coins+=maxOf(1,result.removed/3)
-        hammer--; moves--; activePower=""; selected=null
-        message="Martelo mágico! Área destruída: +${result.points} pontos!"
-        popup="🔨 +${result.points} PONTOS!"
-        if(score>best) best=score
-        save()
-        if(goalIsComplete() || moves<=0) finishLevel()
+        if(!result.valid) return
+        isResolving=true
+        hammer--; activePower=""; selected=null
+        scope.launch {
+            animateResult(result)
+            if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
+            audio.play("special")
+            score+=result.points; coins+=maxOf(1,result.removed/3); moves--
+            message="Martelo mágico! Área destruída: +${result.points} pontos!"
+            popup="🔨 +${result.points} PONTOS!"
+            if(score>best) best=score
+            save()
+            isResolving=false
+            if(goalIsComplete() || moves<=0) finishLevel()
+        }
     }
     fun usePower(power:String) {
-        if(levelFinished || moves<=0) return
+        if(levelFinished || moves<=0 || isResolving) return
         when(power) {
             "hammer" -> if(hammer>0) { activePower="hammer"; message="Toque na pedra que deseja destruir com o martelo." } else message="Sem martelos. Ganhe mais na loja!"
-            "shuffle" -> if(shuffle>0) { shuffle--; board=Match3Engine.shuffle(); moves--; activePower=""; message="Tabuleiro embaralhado!"; save() } else message="Sem embaralhamentos!"
+            "shuffle" -> if(shuffle>0) {
+                isResolving=true; shuffle--; moves--; activePower=""
+                val shuffled=Match3Engine.shuffle()
+                scope.launch { delay(if(reduceMotion) 1 else 140); board=shuffled; message="Tabuleiro reorganizado!"; save(); isResolving=false; if(goalIsComplete() || moves<=0) finishLevel() }
+            } else message="Sem embaralhamentos!"
             "rainbow" -> if(rainbow>0) {
                 val result=Match3Engine.useRainbow(board)
-                rainbow--; board=result.board
-                if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
-                score+=result.points; coins+=maxOf(1,result.removed/3); moves--
-                audio.play("special")
-                activePower=""; message="BOMBA ARCO-ÍRIS! Todas as pedras da cor dominante foram removidas."
-                popup="🌈 +${result.points} PONTOS!"
-                if(score>best) best=score
-                save()
+                isResolving=true; rainbow--; activePower=""
+                scope.launch {
+                    animateResult(result)
+                    if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
+                    score+=result.points; coins+=maxOf(1,result.removed/3); moves--
+                    audio.play("special")
+                    message="BOMBA ARCO-ÍRIS! Todas as pedras da cor dominante foram removidas."
+                    popup="🌈 +${result.points} PONTOS!"
+                    if(score>best) best=score
+                    save(); isResolving=false
+                    if(goalIsComplete() || moves<=0) finishLevel()
+                }
             } else message="Sem pedras arco-íris!"
         }
-        if(goalIsComplete() || moves<=0) finishLevel()
     }
 
     LaunchedEffect(popup) { if(popup.isNotEmpty()){delay(1600);popup=""} }
@@ -370,7 +403,7 @@ fun GemQuestGame() {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center) {
                     Text("💡 DICA",color=gold,fontWeight=FontWeight.Black,modifier=Modifier.background(Color(0xAA20234F),RoundedCornerShape(14.dp)).clickable {
                         hintPair=Match3Engine.findHint(board)
-                        if(hintPair!=null){popup="DICA: mova a pedra destacada";audio.play("select")}
+                        if(hintPair!=null){popup="DICA: mova a pedra destacada";Unit}
                         else {board=Match3Engine.shuffle();popup="Tabuleiro reorganizado"}
                         scope.launch { delay(2200); hintPair=null }
                     }.padding(horizontal=18.dp,vertical=8.dp))
@@ -399,7 +432,7 @@ fun GemQuestGame() {
                                         .pointerInput(r,c) {
                                             detectDragGestures(onDragEnd={
                                                 val dx=drag.x;val dy=drag.y
-                                                if(abs(dx)>18 || abs(dy)>18) {
+                                                if(abs(dx)>size.width/3 || abs(dy)>size.height/3) {
                                                     if(abs(dx)>abs(dy))makeMove(r,c,r,c+if(dx>0)1 else -1)
                                                     else makeMove(r,c,r+if(dy>0)1 else -1,c)
                                                 }
@@ -410,7 +443,8 @@ fun GemQuestGame() {
                                         .shadow(if(chosen || special) 8.dp else 2.dp,RoundedCornerShape(10.dp))
                                         .background(Brush.linearGradient(listOf(tileTint.copy(alpha=.98f),tileTint.copy(alpha=.66f))),RoundedCornerShape(10.dp))
                                         .clickable{
-                                            if(activePower=="hammer") useHammerAt(r,c)
+                                            if(isResolving || invalidSwapInProgress) Unit
+                                            else if(activePower=="hammer") useHammerAt(r,c)
                                             else {
                                                 val from=selected
                                                 if(from!=null && (abs(from.first-r)+abs(from.second-c)==1)) makeMove(from.first,from.second,r,c)
@@ -447,7 +481,7 @@ fun GemQuestGame() {
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick={screen="map"},modifier=Modifier.weight(1f)){Text("MAPA")}
+                    OutlinedButton(onClick={screen="home";activePower="";selected=null;save()},modifier=Modifier.weight(1f)){Text("⌂ MENU")}
                     Button(onClick={startLevel(level)},modifier=Modifier.weight(1.3f),colors=ButtonDefaults.buttonColors(containerColor=gold)){Text("↻ RECOMEÇAR",color=Color(0xFF32145F),fontWeight=FontWeight.Black)}
                 }
                 if(popup.contains("CONCLUÍDA") || popup.contains("FIM DOS")) {

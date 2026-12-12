@@ -68,6 +68,7 @@ fun GemQuestGame() {
     var popup by remember { mutableStateOf("") }
     var dailyClaimed by remember { mutableStateOf(prefs.getString("daily", "") == todayKey()) }
     var selected by remember { mutableStateOf<Pair<Int,Int>?>(null) }
+    var activePower by remember { mutableStateOf("") }
 
     fun save() {
         prefs.edit().putInt("level",level).putInt("coins",coins).putInt("lives",lives)
@@ -95,37 +96,50 @@ fun GemQuestGame() {
     }
     fun makeMove(fr:Int,fc:Int,tr:Int,tc:Int) {
         if(moves<=0 || tr !in 0..7 || tc !in 0..7 || abs(fr-tr)+abs(fc-tc)!=1) return
-        val copy=board.map{it.toMutableList()}.toMutableList()
-        val tmp=copy[fr][fc]; copy[fr][fc]=copy[tr][tc]; copy[tr][tc]=tmp
-        val result=clearMatches(copy)
-        if(result.second>0) {
-            board=result.first
-            val gained=result.second*100
-            score+=gained; coins+=maxOf(1,result.second/2); moves--
-            message="Combinação mágica! +$gained pontos!"
-            popup="✨ +$gained PONTOS   🪙"
+        val result=Match3Engine.swap(board,fr,fc,tr,tc)
+        if(result.valid && result.points>0) {
+            board=result.board
+            val gained=result.points
+            score+=gained; coins+=maxOf(1,result.removed/2); moves--
+            message=when {
+                result.specialCreated=="🌈" -> "BOMBA DE COR! Limpa todas as pedras da mesma cor!"
+                result.specialCreated=="B" -> "EXPLOSÃO EM ÁREA! Especial em L/T criado!"
+                result.specialCreated=="H" || result.specialCreated=="V" -> "RAIO ELEMENTAL! Linha ou coluna especial criada!"
+                result.cascades>1 -> "MEGA CASCATA x${result.cascades}! +$gained pontos!"
+                else -> "Combinação mágica! +$gained pontos!"
+            }
+            popup=if(result.cascades>1) "🔥 CASCATA x${result.cascades}  +$gained" else "✨ +$gained PONTOS   🪙"
             if(score>best) best=score
             save()
             if(score>=targetFor(level) || moves<=0) finishLevel()
         } else message="Essa troca não formou combinação. Tente outra!"
         selected=null
     }
+    fun useHammerAt(r:Int,c:Int) {
+        if(activePower!="hammer" || hammer<=0 || moves<=0) return
+        val result=Match3Engine.useHammer(board,r,c)
+        board=result.board; score+=result.points; coins+=maxOf(1,result.removed/3)
+        hammer--; moves--; activePower=""; selected=null
+        message="Martelo mágico! Área destruída: +${result.points} pontos!"
+        popup="🔨 +${result.points} PONTOS!"
+        if(score>best) best=score
+        save()
+        if(score>=targetFor(level) || moves<=0) finishLevel()
+    }
     fun usePower(power:String) {
         if(moves<=0) return
         when(power) {
-            "hammer" -> if(hammer>0) { hammer--; score+=100; coins+=5; board=newBoard(); message="Martelo mágico! +100 pontos" } else message="Sem martelos. Ganhe mais na loja!"
-            "shuffle" -> if(shuffle>0) { shuffle--; board=newBoard(); message="Tabuleiro embaralhado!" } else message="Sem embaralhamentos!"
+            "hammer" -> if(hammer>0) { activePower="hammer"; message="Toque na pedra que deseja destruir com o martelo." } else message="Sem martelos. Ganhe mais na loja!"
+            "shuffle" -> if(shuffle>0) { shuffle--; board=Match3Engine.shuffle(); moves--; activePower=""; message="Tabuleiro embaralhado!"; save() } else message="Sem embaralhamentos!"
             "rainbow" -> if(rainbow>0) {
-                rainbow--
-                val symbol=gems.random()
-                val copy=board.map{it.toMutableList()}.toMutableList()
-                var count=0
-                for(r in 0..7) for(c in 0..7) if(copy[r][c]==symbol){copy[r][c]=gems.random();count++}
-                board=copy; score+=count*100; coins+=count*2
-                popup="🌈 +${count*100} PONTOS!"
+                val result=Match3Engine.useRainbow(board)
+                rainbow--; board=result.board; score+=result.points; coins+=maxOf(1,result.removed/3); moves--
+                activePower=""; message="BOMBA ARCO-ÍRIS! Todas as pedras da cor dominante foram removidas."
+                popup="🌈 +${result.points} PONTOS!"
+                if(score>best) best=score
+                save()
             } else message="Sem pedras arco-íris!"
         }
-        moves--; save()
         if(score>=targetFor(level) || moves<=0) finishLevel()
     }
 
@@ -217,7 +231,7 @@ fun GemQuestGame() {
                                             },onDragCancel={drag=Offset.Zero},onDrag={change,amount->change.consume();drag+=amount})
                                         }
                                         .background(if(chosen)gold else Color(0xFF34436D),RoundedCornerShape(9.dp))
-                                        .clickable{selected=r to c},contentAlignment=Alignment.Center) { Text(gem,fontSize=22.sp) }
+                                        .clickable{ if(activePower=="hammer") useHammerAt(r,c) else selected=r to c },contentAlignment=Alignment.Center) { Text(Match3Engine.display(gem),fontSize=22.sp) }
                                 }
                             }
                             if(r<7)Spacer(Modifier.height(3.dp))
@@ -271,7 +285,9 @@ fun GemQuestGame() {
 }
 private fun targetFor(level:Int)=800+(level-1)*250
 private fun todayKey()=SimpleDateFormat("yyyyMMdd",Locale.US).format(Date())
-private fun newBoard():List<List<String>> {
+private fun newBoard():List<List<String>> = Match3Engine.newBoard()
+/*
+private fun legacyNewBoard():List<List<String>> {
     repeat(300) {
         val candidate=MutableList(8){MutableList(8){""}}
         for(r in 0..7) for(c in 0..7) {
@@ -335,3 +351,4 @@ private fun clearMatches(input:MutableList<MutableList<String>>):Pair<List<List<
     }
     return b to total
 }
+*/

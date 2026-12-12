@@ -71,6 +71,8 @@ fun GemQuestGame() {
     LaunchedEffect(Unit) {
         if (!prefs.getBoolean("audio_tuned_v2", false)) {
             prefs.edit().putBoolean("effects", false).putBoolean("audio_tuned_v2", true).apply()
+            effectsOn = false
+            audio.setEffectsEnabled(false)
         }
     }
     val audio = remember { GameAudio(context) }

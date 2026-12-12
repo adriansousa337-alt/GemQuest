@@ -307,7 +307,11 @@ fun GemQuestGame() {
                     contentAlignment=Alignment.Center
                 ) {
                     Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                        Text("💎     🔥     🌿",fontSize=35.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            GemVisual("💎", false, Modifier.size(44.dp))
+                            GemVisual("🔥", false, Modifier.size(44.dp))
+                            GemVisual("🌿", false, Modifier.size(44.dp))
+                        }
                         Text("GEM QUEST",color=Color(0xFFFFE5A0),fontSize=38.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
                         Text("A LENDA DOS ELEMENTOS",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp)
                         Spacer(Modifier.height(12.dp))
@@ -505,8 +509,37 @@ fun GemQuestGame() {
                     Button(onClick={startLevel(level)},modifier=Modifier.weight(1.3f),colors=ButtonDefaults.buttonColors(containerColor=gold)){Text("↻ RECOMEÇAR",color=Color(0xFF32145F),fontWeight=FontWeight.Black)}
                 }
                 if(levelFinished) {
-                    Spacer(Modifier.height(5.dp))
-                    BigButton(if(goalIsComplete()) "PRÓXIMA FASE  ➜" else "TENTAR NOVAMENTE",{if(goalIsComplete()) startLevel(unlocked) else startLevel(level)})
+                    Spacer(Modifier.height(8.dp))
+                    AnimatedVisibility(
+                        visible = levelFinished,
+                        enter = fadeIn(tween(220)) + scaleIn(initialScale = .92f)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .background(
+                                    Brush.linearGradient(listOf(Color(0xFF1B5262), Color(0xFF172D4A))),
+                                    RoundedCornerShape(20.dp)
+                                ).padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                if(goalIsComplete()) "✦ FASE CONCLUÍDA ✦" else "FIM DAS JOGADAS",
+                                color = gold, fontSize = 19.sp, fontWeight = FontWeight.Black
+                            )
+                            if(goalIsComplete()) {
+                                Text("⭐  ⭐  ⭐", color = gold, fontSize = 23.sp)
+                                Text("Você desbloqueou a fase ${unlocked}!", color = Color.White, fontSize = 12.sp)
+                            } else {
+                                Text("Sua aventura continua. Tente outra estratégia!", color = pale, fontSize = 12.sp)
+                            }
+                            Text("PONTUAÇÃO  $score   •   MOEDAS  $coins", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            BigButton(
+                                if(goalIsComplete()) "PRÓXIMA FASE  ➜" else "TENTAR NOVAMENTE",
+                                { if(goalIsComplete()) startLevel(unlocked) else startLevel(level) }
+                            )
+                        }
+                    }
                 }
             }
         }

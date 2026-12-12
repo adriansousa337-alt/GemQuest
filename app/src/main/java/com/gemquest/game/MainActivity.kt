@@ -153,7 +153,7 @@ fun GemQuestGame() {
         save()
     }
     fun makeMove(fr:Int,fc:Int,tr:Int,tc:Int) {
-        if(moves<=0 || invalidSwapInProgress || fr !in 0..7 || fc !in 0..7 || tr !in 0..7 || tc !in 0..7 || abs(fr-tr)+abs(fc-tc)!=1) return
+        if(levelFinished || moves<=0 || invalidSwapInProgress || fr !in 0..7 || fc !in 0..7 || tr !in 0..7 || tc !in 0..7 || abs(fr-tr)+abs(fc-tc)!=1) return
         val original=board
         val result=Match3Engine.swap(original,fr,fc,tr,tc)
         if(result.valid && result.points>0) {
@@ -194,7 +194,7 @@ fun GemQuestGame() {
         selected=null
     }
     fun useHammerAt(r:Int,c:Int) {
-        if(activePower!="hammer" || hammer<=0 || moves<=0) return
+        if(levelFinished || activePower!="hammer" || hammer<=0 || moves<=0) return
         val result=Match3Engine.useHammer(board,r,c)
         board=result.board
         if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
@@ -208,7 +208,7 @@ fun GemQuestGame() {
         if(goalIsComplete() || moves<=0) finishLevel()
     }
     fun usePower(power:String) {
-        if(moves<=0) return
+        if(levelFinished || moves<=0) return
         when(power) {
             "hammer" -> if(hammer>0) { activePower="hammer"; message="Toque na pedra que deseja destruir com o martelo." } else message="Sem martelos. Ganhe mais na loja!"
             "shuffle" -> if(shuffle>0) { shuffle--; board=Match3Engine.shuffle(); moves--; activePower=""; message="Tabuleiro embaralhado!"; save() } else message="Sem embaralhamentos!"

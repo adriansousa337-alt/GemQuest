@@ -212,15 +212,11 @@ fun GemQuestGame() {
                     if (r != 7) Spacer(Modifier.height(4.dp))
                 }
             }
-            AnimatedVisibility(
-                visible = comboPopup.isNotEmpty(),
-                enter = fadeIn(tween(160)) + slideInVertically(initialOffsetY = { it / 2 }, animationSpec = tween(430)),
-                exit = fadeOut(tween(220)) + slideOutVertically(targetOffsetY = { -it }, animationSpec = tween(300)),
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp)
-            ) {
+            if (comboPopup.isNotEmpty()) {
                 Text(comboPopup, color = Color(0xFFFFF2A6), fontSize = 17.sp, fontWeight = FontWeight.Black,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.shadow(10.dp, RoundedCornerShape(18.dp))
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp)
+                        .shadow(10.dp, RoundedCornerShape(18.dp))
                         .background(Color(0xEE27365F), RoundedCornerShape(18.dp))
                         .padding(horizontal = 14.dp, vertical = 9.dp))
             }

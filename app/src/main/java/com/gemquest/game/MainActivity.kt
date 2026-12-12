@@ -829,14 +829,8 @@ private fun chapterPalette(level: Int): List<Color> {
         listOf(0xFF1E4166,0xFF5C83B0,0xFF594F91,0xFF151B43)
     )
     val base = worlds[chapter]
-    val shifts = listOf(
-        listOf(0x00000000,0x00000000,0x00000000,0x00000000),
-        listOf(0x000B0A10,0x00140A00,0x00070C12,0x00000008),
-        listOf(0x00000C12,0x00001A08,0x000B0614,0x0000000D),
-        listOf(0x00100A00,0x00000B18,0x00120A00,0x000A0010)
-    )
     return base.mapIndexed { index, color ->
-        val c = Color(color.toLong())
+        val c = Color(color.toInt())
         val tint = when (variation) {
             1 -> if (index % 2 == 0) Color(0xFF2A315B) else Color(0xFF1C5B69)
             2 -> if (index % 2 == 0) Color(0xFF4B2D66) else Color(0xFF183F5A)

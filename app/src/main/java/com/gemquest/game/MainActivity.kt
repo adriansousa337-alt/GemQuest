@@ -8,6 +8,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,7 +36,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.random.Random
 import java.text.SimpleDateFormat
@@ -58,6 +63,8 @@ fun GemQuestGame() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("gemquest_save", Context.MODE_PRIVATE) }
     val audio = remember { GameAudio(context) }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, audio) {
         val observer = LifecycleEventObserver { _, event ->
@@ -97,6 +104,7 @@ fun GemQuestGame() {
     var dailyClaimed by remember { mutableStateOf(prefs.getString("daily", "") == todayKey()) }
     var selected by remember { mutableStateOf<Pair<Int,Int>?>(null) }
     var activePower by remember { mutableStateOf("") }
+    var invalidSwapInProgress by remember { mutableStateOf(false) }
 
     fun save() {
         prefs.edit().putInt("level",level).putInt("coins",coins).putInt("lives",lives)
@@ -127,9 +135,11 @@ fun GemQuestGame() {
         save()
     }
     fun makeMove(fr:Int,fc:Int,tr:Int,tc:Int) {
-        if(moves<=0 || tr !in 0..7 || tc !in 0..7 || abs(fr-tr)+abs(fc-tc)!=1) return
-        val result=Match3Engine.swap(board,fr,fc,tr,tc)
+        if(moves<=0 || invalidSwapInProgress || fr !in 0..7 || fc !in 0..7 || tr !in 0..7 || tc !in 0..7 || abs(fr-tr)+abs(fc-tc)!=1) return
+        val original=board
+        val result=Match3Engine.swap(original,fr,fc,tr,tc)
         if(result.valid && result.points>0) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             board=result.board
             if(level%5==0) collected += (result.collected["💧"] ?: 0)
             audio.play("swap")
@@ -148,7 +158,21 @@ fun GemQuestGame() {
             if(score>best) best=score
             save()
             if(goalIsComplete() || moves<=0) finishLevel()
-        } else { audio.play("swap"); message="Essa troca não formou combinação. Tente outra!" }
+        } else {
+            // Visual swap and automatic return: an invalid attempt never spends a move.
+            invalidSwapInProgress=true
+            val preview=original.map { it.toMutableList() }.toMutableList()
+            val temp=preview[fr][fc]; preview[fr][fc]=preview[tr][tc]; preview[tr][tc]=temp
+            board=preview.map { it.toList() }
+            audio.play("swap")
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            message="Essa troca não combinou. Tente outra — nenhuma jogada foi perdida."
+            scope.launch {
+                delay(190)
+                board=original
+                invalidSwapInProgress=false
+            }
+        }
         selected=null
     }
     fun useHammerAt(r:Int,c:Int) {
@@ -189,32 +213,75 @@ fun GemQuestGame() {
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFFF329B),Color(0xFF743BFF),Color(0xFF174BD8),Color(0xFF07152F))))) {
         when(screen) {
-            "home" -> Column(Modifier.fillMaxSize().statusBarsPadding().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                Text("✨  💎  🔥",fontSize=48.sp)
-                Text("GEM QUEST",color=gold,fontSize=40.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
-                Text("A LENDA DOS ELEMENTOS",color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Bold)
-                Spacer(Modifier.height(15.dp))
-                Text("🪙 $coins moedas     ❤️ $lives vidas",color=Color.White,fontWeight=FontWeight.ExtraBold)
-                Spacer(Modifier.height(20.dp))
-                BigButton("▶ JOGAR",{startLevel(unlocked)})
-                Spacer(Modifier.height(9.dp))
-                BigButton("🗺️ MAPA DE FASES",{screen="map"},Color(0xFF27D7E8))
-                Spacer(Modifier.height(9.dp))
-                BigButton("🎁 DESAFIO DIÁRIO",{screen="daily"},Color(0xFFFF8BCE))
-                Spacer(Modifier.height(9.dp))
-                BigButton("🏆 RECORDES",{screen="rank"},Color(0xFFB69AFF))
+            "home" -> Column(
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                    .verticalScroll(rememberScrollState()).padding(horizontal=20.dp, vertical=16.dp),
+                horizontalAlignment=Alignment.CenterHorizontally
+            ) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                    Text("✦ REINO ELEMENTAL",color=Color(0xFFE7DFFF),fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
+                    Text("⚙",color=Color.White,fontSize=23.sp,modifier=Modifier.clickable { screen="settings" }.padding(8.dp))
+                }
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text("🎵 Música",color=Color.White,fontSize=12.sp)
-                        Switch(checked=musicOn,onCheckedChange={musicOn=it;audio.setMusicEnabled(it);save()})
+                Box(
+                    Modifier.fillMaxWidth().shadow(18.dp,RoundedCornerShape(30.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF43218C),Color(0xFF8B35C9),Color(0xFFEC4DAD))),RoundedCornerShape(30.dp))
+                        .padding(vertical=26.dp,horizontal=18.dp),
+                    contentAlignment=Alignment.Center
+                ) {
+                    Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                        Text("💎     🔥     🌿",fontSize=35.sp)
+                        Text("GEM QUEST",color=Color(0xFFFFE58A),fontSize=38.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
+                        Text("A LENDA DOS ELEMENTOS",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Text("Uma aventura mágica começa com uma combinação.",color=Color.White.copy(alpha=.9f),fontSize=12.sp,textAlign=TextAlign.Center)
+                        Spacer(Modifier.height(18.dp))
+                        Button(onClick={startLevel(unlocked)},modifier=Modifier.fillMaxWidth().height(58.dp),
+                            shape=RoundedCornerShape(20.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFFFD84D)),
+                            elevation=ButtonDefaults.buttonElevation(defaultElevation=8.dp)) {
+                            Text("▶  CONTINUAR A AVENTURA",color=Color(0xFF35115F),fontSize=16.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
+                        }
+                        Text("FASE $unlocked  •  TOQUE PARA JOGAR",color=Color.White.copy(alpha=.9f),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    HomeStat("🪙","$coins","MOEDAS",Modifier.weight(1f))
+                    HomeStat("❤️","$lives","VIDAS",Modifier.weight(1f))
+                    HomeStat("🏆","$best","RECORDE",Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    HomeTile("🗺️","MAPA","Explore as fases",Modifier.weight(1f)){screen="map"}
+                    HomeTile("🎁","DIÁRIO","Ganhe moedas",Modifier.weight(1f)){screen="daily"}
+                    HomeTile("🏆","TROFÉUS","Seus recordes",Modifier.weight(1f)){screen="rank"}
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth().background(Color(0xAA171B48),RoundedCornerShape(18.dp)).padding(horizontal=14.dp,vertical=8.dp),
+                    horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                    Column {
+                        Text("ÁUDIO DO JOGO",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Black)
+                        Text("Personalize sua experiência",color=pale,fontSize=10.sp)
                     }
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text("🔊 Efeitos",color=Color.White,fontSize=12.sp)
+                        Text("♫",color=gold,fontSize=16.sp)
+                        Switch(checked=musicOn,onCheckedChange={musicOn=it;audio.setMusicEnabled(it);save()})
+                        Text("♪",color=gold,fontSize=16.sp)
                         Switch(checked=effectsOn,onCheckedChange={effectsOn=it;audio.setEffectsEnabled(it);save()})
                     }
                 }
-                Text("Melhor pontuação: $best",color=pale,fontSize=12.sp)
+                Spacer(Modifier.height(10.dp))
+                Text("NOVAS FASES • PODERES • COMBINAÇÕES MÁGICAS",color=Color.White.copy(alpha=.75f),fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+            }
+            "settings" -> Column(Modifier.fillMaxSize().statusBarsPadding().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                Header("⚙ CONFIGURAÇÕES","Ajuste o jogo ao seu estilo")
+                Spacer(Modifier.height(20.dp))
+                SettingRow("Música de fundo","Trilha original do GemQuest",musicOn){musicOn=it;audio.setMusicEnabled(it);save()}
+                SettingRow("Efeitos sonoros","Combinações, poderes e vitórias",effectsOn){effectsOn=it;audio.setEffectsEnabled(it);save()}
+                Spacer(Modifier.height(18.dp))
+                Text("As tentativas inválidas não gastam jogadas.",color=Color.White,fontSize=13.sp,textAlign=TextAlign.Center)
+                Spacer(Modifier.height(18.dp))
+                BigButton("VOLTAR AO MENU",{screen="home"})
             }
             "map" -> Column(Modifier.fillMaxSize().statusBarsPadding().padding(18.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
                 Header("🗺️ MAPA DE FASES","Fases desbloqueadas: $unlocked")
@@ -268,10 +335,12 @@ fun GemQuestGame() {
                             Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                                 row.forEachIndexed { c,gem ->
                                     val chosen=selected==(r to c)
-                                    val scale by animateFloatAsState(if(chosen)1.10f else if(gem.contains("~") || gem=="🌈")1.05f else 1f,label="gem")
+                                    val special=gem.contains("~") || gem=="🌈"
+                                    val scale by animateFloatAsState(if(chosen)1.13f else if(special)1.06f else 1f,
+                                        animationSpec=spring(dampingRatio=Spring.DampingRatioMediumBouncy,stiffness=Spring.StiffnessMediumLow),label="gem")
                                     val tileTint by androidx.compose.animation.animateColorAsState(
-                                        if(chosen) gold else if(gem.contains("~") || gem=="🌈") Color(0xFF9A6BFF) else Color(0xFF34436D),
-                                        label="gemTint"
+                                        if(chosen) Color(0xFFFFE77A) else if(special) Color(0xFF8D55E8) else Color(0xFF293B72),
+                                        animationSpec=tween(180),label="gemTint"
                                     )
                                     var drag by remember{mutableStateOf(Offset.Zero)}
                                     Box(Modifier.weight(1f).aspectRatio(1f).scale(scale)
@@ -285,8 +354,19 @@ fun GemQuestGame() {
                                                 drag=Offset.Zero
                                             },onDragCancel={drag=Offset.Zero},onDrag={change,amount->change.consume();drag+=amount})
                                         }
-                                        .animateContentSize().background(tileTint,RoundedCornerShape(9.dp))
-                                        .clickable{ if(activePower=="hammer") useHammerAt(r,c) else selected=r to c },contentAlignment=Alignment.Center) { Text(Match3Engine.display(gem),fontSize=22.sp) }
+                                        .animateContentSize()
+                                        .shadow(if(chosen || special) 8.dp else 2.dp,RoundedCornerShape(10.dp))
+                                        .background(Brush.linearGradient(listOf(tileTint.copy(alpha=.98f),tileTint.copy(alpha=.66f))),RoundedCornerShape(10.dp))
+                                        .clickable{
+                                            if(activePower=="hammer") useHammerAt(r,c)
+                                            else {
+                                                val from=selected
+                                                if(from!=null && (abs(from.first-r)+abs(from.second-c)==1)) makeMove(from.first,from.second,r,c)
+                                                else selected=r to c
+                                            }
+                                        },contentAlignment=Alignment.Center) {
+                                            Text(Match3Engine.display(gem),fontSize=if(special)24.sp else 22.sp,fontWeight=FontWeight.Black)
+                                        }
                                 }
                             }
                             if(r<7)Spacer(Modifier.height(3.dp))
@@ -297,7 +377,7 @@ fun GemQuestGame() {
                     }
                 }
                 Spacer(Modifier.height(7.dp))
-                Text("DESLIZE UMA PEDRA PARA COMBINAR 3 OU MAIS",color=pale,fontSize=9.sp,fontWeight=FontWeight.Bold)
+                Text("DESLIZE OU TOQUE EM DUAS PEDRAS VIZINHAS  •  ERROS NÃO GASTAM JOGADAS",color=pale,fontSize=9.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
                 Spacer(Modifier.height(7.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                     Power("🔨","MARTELO",hammer,Modifier.weight(1f)){usePower("hammer")}
@@ -318,6 +398,32 @@ fun GemQuestGame() {
     }
 }
 
+@Composable private fun HomeStat(icon:String,value:String,label:String,modifier:Modifier) {
+    Column(modifier.background(Color(0xAA171B48),RoundedCornerShape(17.dp)).padding(vertical=12.dp),
+        horizontalAlignment=Alignment.CenterHorizontally) {
+        Text(icon,fontSize=20.sp)
+        Text(value,color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Black,maxLines=1)
+        Text(label,color=pale,fontSize=8.sp,fontWeight=FontWeight.Bold)
+    }
+}
+@Composable private fun HomeTile(icon:String,title:String,subtitle:String,modifier:Modifier,action:()->Unit) {
+    Column(modifier.height(100.dp).background(Brush.linearGradient(listOf(Color(0xDD34336D),Color(0xDD20244E))),RoundedCornerShape(18.dp))
+        .clickable{action()}.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+        Text(icon,fontSize=23.sp)
+        Text(title,color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Black)
+        Text(subtitle,color=pale,fontSize=8.sp)
+    }
+}
+@Composable private fun SettingRow(title:String,subtitle:String,enabled:Boolean,onChange:(Boolean)->Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical=8.dp).background(panel,RoundedCornerShape(16.dp)).padding(14.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+        Column(Modifier.weight(1f)) {
+            Text(title,color=Color.White,fontWeight=FontWeight.Bold)
+            Text(subtitle,color=pale,fontSize=10.sp)
+        }
+        Switch(checked=enabled,onCheckedChange=onChange)
+    }
+}
 @Composable private fun Header(title:String,subtitle:String) {
     Text(title,color=gold,fontSize=25.sp,fontWeight=FontWeight.Black,textAlign=TextAlign.Center)
     Text(subtitle,color=Color.White,fontSize=13.sp)

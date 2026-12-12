@@ -223,7 +223,7 @@ fun GemQuestGame() {
                             if(r<7)Spacer(Modifier.height(3.dp))
                         }
                     }
-                    AnimatedVisibility(popup.isNotEmpty(),enter=fadeIn(tween(180)),modifier=Modifier.align(Alignment.TopCenter)) {
+                    if(popup.isNotEmpty()) {
                         Text(popup,color=Color(0xFFFFF3A6),fontSize=14.sp,fontWeight=FontWeight.Black,textAlign=TextAlign.Center,modifier=Modifier.padding(5.dp).background(Color(0xEE25285C),RoundedCornerShape(16.dp)).padding(10.dp))
                     }
                 }
@@ -271,9 +271,46 @@ fun GemQuestGame() {
 }
 private fun targetFor(level:Int)=800+(level-1)*250
 private fun todayKey()=SimpleDateFormat("yyyyMMdd",Locale.US).format(Date())
-private fun newBoard():List<List<String>> = List(8){List(8){gems.random()}}
+private fun newBoard():List<List<String>> {
+    repeat(300) {
+        val candidate=MutableList(8){MutableList(8){""}}
+        for(r in 0..7) for(c in 0..7) {
+            val choices=gems.filter { g ->
+                !(c>=2 && candidate[r][c-1]==g && candidate[r][c-2]==g) &&
+                !(r>=2 && candidate[r-1][c]==g && candidate[r-2][c]==g)
+            }
+            candidate[r][c]=choices.random()
+        }
+        if(hasPossibleMove(candidate)) return candidate.map{it.toList()}
+    }
+    return List(8){r->List(8){c->gems[(r+c)%gems.size]}}
+}
+private fun containsMatch(b:List<List<String>>):Boolean {
+    for(r in 0..7) for(c in 0..7) {
+        val g=b[r][c]
+        if(c<=5 && b[r][c+1]==g && b[r][c+2]==g) return true
+        if(r<=5 && b[r+1][c]==g && b[r+2][c]==g) return true
+    }
+    return false
+}
+private fun hasPossibleMove(b:List<List<String>>):Boolean {
+    for(r in 0..7) for(c in 0..7) {
+        if(c<7) {
+            val copy=b.map{it.toMutableList()}.toMutableList()
+            val t=copy[r][c];copy[r][c]=copy[r][c+1];copy[r][c+1]=t
+            if(containsMatch(copy)) return true
+        }
+        if(r<7) {
+            val copy=b.map{it.toMutableList()}.toMutableList()
+            val t=copy[r][c];copy[r][c]=copy[r+1][c];copy[r+1][c]=t
+            if(containsMatch(copy)) return true
+        }
+    }
+    return false
+}
 private fun clearMatches(input:MutableList<MutableList<String>>):Pair<List<List<String>>,Int> {
     val b=input.map{it.toMutableList()}.toMutableList();var total=0;var changed:Boolean
+    var cascade=1
     do {
         val remove=mutableSetOf<Pair<Int,Int>>()
         for(r in 0..7)for(c in 0..7) {
@@ -283,7 +320,8 @@ private fun clearMatches(input:MutableList<MutableList<String>>):Pair<List<List<
         }
         changed=remove.isNotEmpty()
         if(changed) {
-            total+=remove.size
+            total+=remove.size*cascade
+            cascade++
             for(c in 0..7) {
                 val remain=(0..7).map{b[it][c]}.filterIndexed{idx,_->(idx to c) !in remove}
                 val fill=List(8-remain.size){gems.random()}+remain
@@ -291,5 +329,9 @@ private fun clearMatches(input:MutableList<MutableList<String>>):Pair<List<List<
             }
         }
     }while(changed)
+    if(!hasPossibleMove(b)) {
+        val fresh=newBoard()
+        for(r in 0..7) for(c in 0..7) b[r][c]=fresh[r][c]
+    }
     return b to total
 }

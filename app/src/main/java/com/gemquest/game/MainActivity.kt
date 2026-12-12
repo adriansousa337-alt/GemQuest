@@ -5,6 +5,11 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -365,7 +370,16 @@ fun GemQuestGame() {
                                                 else selected=r to c
                                             }
                                         },contentAlignment=Alignment.Center) {
-                                            Text(Match3Engine.display(gem),fontSize=if(special)24.sp else 22.sp,fontWeight=FontWeight.Black)
+                                            AnimatedContent(
+                                                targetState=Match3Engine.display(gem),
+                                                transitionSpec={
+                                                    (androidx.compose.animation.fadeIn(tween(150)) + scaleIn(initialScale=.72f))
+                                                        .togetherWith(fadeOut(tween(100)) + scaleOut(targetScale=.78f))
+                                                },
+                                                label="gem-change"
+                                            ) { face ->
+                                                Text(face,fontSize=if(special)24.sp else 22.sp,fontWeight=FontWeight.Black)
+                                            }
                                         }
                                 }
                             }

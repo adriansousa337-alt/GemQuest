@@ -46,8 +46,9 @@ internal object Match3Engine {
     }
 
     fun swap(input: List<List<String>>, fr: Int, fc: Int, tr: Int, tc: Int): Result {
-        if (fr !in 0 until SIZE || tr !in 0 until SIZE || fc !in 0 until SIZE ||
-            tc !in 0 until SIZE || kotlin.math.abs(fr - tr) + kotlin.math.abs(fc - tc) != 1) {
+        if (input.size != SIZE || input.any { it.size != SIZE } ||
+            !isAdjacent(fr, fc, tr, tc) ||
+            fr !in 0 until SIZE || tr !in 0 until SIZE || fc !in 0 until SIZE || tc !in 0 until SIZE) {
             return Result(input, 0, 0, 0, valid = false)
         }
         val b = input.map { it.toMutableList() }.toMutableList()
@@ -94,6 +95,31 @@ internal object Match3Engine {
     }
 
     fun shuffle(): List<List<String>> = newBoard()
+
+    /**
+     * Same responsibilities as the classic C example's checkMatch(), but
+     * returns every cell participating in a horizontal or vertical run.
+     */
+    fun findMatches(input: List<List<String>>): Set<Pair<Int, Int>> {
+        if (input.size != SIZE || input.any { it.size != SIZE }) return emptySet()
+        return findRuns(input).cells
+    }
+
+    /** True when the board already contains a run of three or more. */
+    fun checkMatch(input: List<List<String>>): Boolean = findMatches(input).isNotEmpty()
+
+    /**
+     * A game is not over merely because no match is currently visible.
+     * It is playable while at least one adjacent swap can create a match
+     * (or activate a special tile).
+     */
+    fun hasAvailableMove(input: List<List<String>>): Boolean {
+        if (input.size != SIZE || input.any { it.size != SIZE }) return false
+        return hasMove(input)
+    }
+
+    fun isAdjacent(r1: Int, c1: Int, r2: Int, c2: Int): Boolean =
+        kotlin.math.abs(r1 - r2) + kotlin.math.abs(c1 - c2) == 1
 
     fun findHint(input: List<List<String>>): Pair<Pair<Int, Int>, Pair<Int, Int>>? {
         for (r in 0 until SIZE) for (c in 0 until SIZE) {

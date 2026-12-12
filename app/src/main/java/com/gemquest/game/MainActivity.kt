@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -341,7 +342,7 @@ fun GemQuestGame() {
                                 row.forEachIndexed { c,gem ->
                                     val chosen=selected==(r to c)
                                     val special=gem.contains("~") || gem=="🌈"
-                                    val scale by animateFloatAsState(if(chosen)1.13f else if(special)1.06f else 1f,
+                                    val scale by animateFloatAsState(if(chosen)1.13f else if(special)1.09f else 1f,
                                         animationSpec=spring(dampingRatio=Spring.DampingRatioMediumBouncy,stiffness=Spring.StiffnessMediumLow),label="gem")
                                     val tileTint by androidx.compose.animation.animateColorAsState(
                                         if(chosen) Color(0xFFFFE77A) else if(special) Color(0xFF8D55E8) else Color(0xFF293B72),
@@ -349,6 +350,11 @@ fun GemQuestGame() {
                                     )
                                     var drag by remember{mutableStateOf(Offset.Zero)}
                                     Box(Modifier.weight(1f).aspectRatio(1f).scale(scale)
+                                        .graphicsLayer {
+                                            translationX=drag.x; translationY=drag.y
+                                            val moving=if(drag!=Offset.Zero) 1.12f else 1f
+                                            scaleX=moving; scaleY=moving
+                                        }
                                         .pointerInput(r,c) {
                                             detectDragGestures(onDragEnd={
                                                 val dx=drag.x;val dy=drag.y
@@ -378,7 +384,7 @@ fun GemQuestGame() {
                                                 },
                                                 label="gem-change"
                                             ) { face ->
-                                                Text(face,fontSize=if(special)24.sp else 22.sp,fontWeight=FontWeight.Black)
+                                                Text(face,fontSize=if(special)32.sp else 30.sp,fontWeight=FontWeight.Black)
                                             }
                                         }
                                 }

@@ -472,14 +472,14 @@ fun GemQuestGame() {
                                             }
                                         },contentAlignment=Alignment.Center) {
                                             AnimatedContent(
-                                                targetState=Match3Engine.display(gem),
+                                                targetState=gem,
                                                 transitionSpec={
                                                     (androidx.compose.animation.fadeIn(tween(150)) + scaleIn(initialScale=.72f))
                                                         .togetherWith(fadeOut(tween(100)) + scaleOut(targetScale=.78f))
                                                 },
                                                 label="gem-change"
                                             ) { face ->
-                                                GemVisual(face, largeText, Modifier.fillMaxSize().padding(4.dp))
+                                                GemVisual(Match3Engine.display(face), largeText, Modifier.fillMaxSize().padding(4.dp), face.contains("~") || face == "🌈")
                                             }
                                         }
                                 }
@@ -526,7 +526,7 @@ fun GemQuestGame() {
 }
 
 
-@Composable private fun GemVisual(face: String, largeText: Boolean, modifier: Modifier = Modifier) {
+@Composable private fun GemVisual(face: String, largeText: Boolean, modifier: Modifier = Modifier, isSpecial: Boolean = false) {
     if (face.isBlank()) {
         Spacer(modifier)
         return
@@ -584,7 +584,7 @@ fun GemQuestGame() {
             drawPath(rightFacet, Color.Black.copy(alpha = .10f))
             drawLine(Color.White.copy(alpha = .78f), Offset(w * .23f, h * .25f), Offset(w * .42f, h * .16f), strokeWidth = w * .055f)
         }
-        if (face == "⚡" || face == "💥" || face == "🌈" || face == "✨") {
+        if (isSpecial) {
             Text(
                 text = when (face) { "⚡" -> "ϟ"; "💥" -> "✹"; "🌈" -> "✦"; else -> "✧" },
                 color = Color.White,

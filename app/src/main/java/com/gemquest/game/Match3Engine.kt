@@ -60,12 +60,13 @@ internal object Match3Engine {
         }
 
         val runs = findRuns(b)
-        if (runs.cells.isEmpty() && special(input[fr][fc]).isEmpty() && special(input[tr][tc]).isEmpty()) {
-            return Result(input, 0, 0, 0, valid = false)
-        }
         val seed = runs.cells.toMutableSet()
+        if (special(b[fr][fc]).isNotEmpty()) seed.add(fr to fc)
+        if (special(b[tr][tc]).isNotEmpty()) seed.add(tr to tc)
+        if (seed.isEmpty()) return Result(input, 0, 0, 0, valid = false)
         val createdAt = tr to tc
-        val created = chooseSpecial(runs, createdAt)
+        val created = if (special(b[fr][fc]).isEmpty() && special(b[tr][tc]).isEmpty())
+            chooseSpecial(runs, createdAt, b) else null
         val preserve = if (created != null) createdAt else null
         val first = settle(b, seed, preserve, created)
         return first
@@ -120,19 +121,19 @@ internal object Match3Engine {
         return Runs(cells, h, v)
     }
 
-    private fun chooseSpecial(runs: Runs, at: Pair<Int, Int>): String? {
+    private fun chooseSpecial(runs: Runs, at: Pair<Int, Int>, board: List<List<String>>): String? {
         val horizontal = runs.horizontal[at] ?: 0
         val vertical = runs.vertical[at] ?: 0
         return when {
             horizontal >= 5 || vertical >= 5 -> "🌈"
-            horizontal >= 3 && vertical >= 3 -> colorForSpecial("B")
-            horizontal == 4 -> colorForSpecial("H")
-            vertical == 4 -> colorForSpecial("V")
+            horizontal >= 3 && vertical >= 3 -> colorForSpecial(board[at.first][at.second], "B")
+            horizontal == 4 -> colorForSpecial(board[at.first][at.second], "H")
+            vertical == 4 -> colorForSpecial(board[at.first][at.second], "V")
             else -> null
         }
     }
 
-    private fun colorForSpecial(kind: String) = kind
+    private fun colorForSpecial(tile: String, kind: String) = "${color(tile)}~$kind"
 
     private fun settle(
         board: MutableList<MutableList<String>>,

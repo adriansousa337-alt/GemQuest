@@ -38,7 +38,7 @@ internal class GameAudio(context: Context) {
             if (status == 0) {
                 loadedSounds.add(sampleId)
                 val queued = queuedPlays.remove(sampleId) ?: 0
-                repeat(queued.coerceAtMost(3)) { pool.play(sampleId, 0.85f, 0.85f, 1, 0, 1f) }
+                if (queued > 0) pool.play(sampleId, 0.22f, 0.22f, 1, 0, 1f)
             }
         }
         val dir = File(appContext.cacheDir, "gemquest_audio").apply { mkdirs() }
@@ -52,13 +52,13 @@ internal class GameAudio(context: Context) {
             "lose" to listOf(440.0, 370.0, 294.0)
         )
         effects.forEach { (name, notes) ->
-            val file = File(dir, "$name.wav")
-            if (!file.exists()) writeTone(file, notes, 0.105)
+            val file = File(dir, "${name}_soft_v2.wav")
+            if (!file.exists()) writeTone(file, notes, 0.085)
             sounds[name] = soundPool.load(file.absolutePath, 1)
         }
         val scenes = listOf("menu", "game", "victory")
         scenes.forEachIndexed { index, scene ->
-            val track = File(dir, "gemquest_" + scene + ".wav")
+            val track = File(dir, "gemquest_" + scene + "_calm_v2.wav")
             if (!track.exists()) writeMusic(track, index)
         }
         loadSceneMusic(dir, musicScene)
@@ -74,12 +74,12 @@ internal class GameAudio(context: Context) {
     }
 
     private fun loadSceneMusic(dir: File, scene: String) {
-        val track = File(dir, "gemquest_" + scene + ".wav")
+        val track = File(dir, "gemquest_" + scene + "_calm_v2.wav")
         runCatching {
             musicPlayer = MediaPlayer().apply {
                 setDataSource(track.absolutePath)
                 isLooping = true
-                setVolume(0.16f, 0.16f)
+                setVolume(0.075f, 0.075f)
                 prepare()
             }
         }
@@ -98,8 +98,8 @@ internal class GameAudio(context: Context) {
     fun play(name: String) {
         if (released || !foreground || !effectsEnabled) return
         val id = sounds[name] ?: return
-        if (id in loadedSounds) soundPool.play(id, 0.85f, 0.85f, 1, 0, 1f)
-        else queuedPlays[id] = ((queuedPlays[id] ?: 0) + 1).coerceAtMost(3)
+        if (id in loadedSounds) soundPool.play(id, 0.22f, 0.22f, 1, 0, 1f)
+        else queuedPlays[id] = 1
     }
 
     fun onForeground() {
@@ -141,7 +141,7 @@ internal class GameAudio(context: Context) {
                 val vibrato = 1.0 + 0.004 * sin(2.0 * PI * 5.0 * t)
                 val fundamental = sin(2.0 * PI * frequency * vibrato * t)
                 val overtone = sin(2.0 * PI * frequency * 2.0 * t) * 0.22
-                samples.add(((fundamental + overtone) * fade * 6500.0).toInt().toShort())
+                samples.add(((fundamental + overtone) * fade * 2800.0).toInt().toShort())
             }
             if (index != notes.lastIndex) repeat((rate * 0.012).toInt()) { samples.add(0) }
         }
@@ -185,14 +185,14 @@ internal class GameAudio(context: Context) {
             val attack = minOf(1.0, localBeat * 5.0)
             val release = minOf(1.0, (1.0 - localBeat) * 3.0)
             val pluckEnvelope = attack * release
-            val pluck = (sin(2.0 * PI * note * t) * 0.075 +
-                sin(2.0 * PI * note * 2.0 * t) * 0.012) * pluckEnvelope
+            val pluck = (sin(2.0 * PI * note * t) * 0.038 +
+                sin(2.0 * PI * note * 2.0 * t) * 0.006) * pluckEnvelope
             val pad = chord.sumOf { frequency ->
-                sin(2.0 * PI * frequency * t) * 0.035 +
-                    sin(2.0 * PI * frequency * 0.5 * t) * 0.012
+                sin(2.0 * PI * frequency * t) * 0.020 +
+                    sin(2.0 * PI * frequency * 0.5 * t) * 0.008
             } / 3.0
             val bassFrequency = chord[0] / 2.0
-            val bass = sin(2.0 * PI * bassFrequency * t) * 0.055
+            val bass = sin(2.0 * PI * bassFrequency * t) * 0.025
             val fadeIn = minOf(1.0, t / 2.0)
             val fadeOut = minOf(1.0, (seconds - t) / 2.0)
             val loopFade = minOf(fadeIn, fadeOut)

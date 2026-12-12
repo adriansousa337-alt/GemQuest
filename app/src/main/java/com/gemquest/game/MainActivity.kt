@@ -231,7 +231,7 @@ fun GemQuestGame() {
         hammer--; activePower=""; selected=null
         scope.launch {
             animateResult(result)
-            if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
+            if(level%5==0 && level%10!=0) collected += (result.collected[collectGemForLevel(level)] ?: 0)
             audio.play("special")
             score+=result.points; coins+=maxOf(1,result.removed/3); moves--
             message="Martelo mágico! Área destruída: +${result.points} pontos!"
@@ -256,7 +256,7 @@ fun GemQuestGame() {
                 isResolving=true; rainbow--; activePower=""
                 scope.launch {
                     animateResult(result)
-                    if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
+                    if(level%5==0 && level%10!=0) collected += (result.collected[collectGemForLevel(level)] ?: 0)
                     score+=result.points; coins+=maxOf(1,result.removed/3); moves--
                     audio.play("special")
                     message="BOMBA ARCO-ÍRIS! Todas as pedras da cor dominante foram removidas."
@@ -289,6 +289,10 @@ fun GemQuestGame() {
     }
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(chapterPalette(level)))) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha=.13f),Color.Transparent)),radius=size.width*.72f,center=Offset(size.width*.78f,size.height*.12f))
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF8C74FF).copy(alpha=.16f),Color.Transparent)),radius=size.width*.62f,center=Offset(size.width*.08f,size.height*.72f))
+        }
         when(screen) {
             "home" -> Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
@@ -370,14 +374,16 @@ fun GemQuestGame() {
             }
             "map" -> Column(Modifier.fillMaxSize().statusBarsPadding().padding(18.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
                 Header("🗺️ MAPA DE FASES","Fases desbloqueadas: $unlocked")
+                Spacer(Modifier.height(8.dp))
+                Text("CAPÍTULO ${((unlocked-1)/20)+1}  •  ${chapterName(unlocked)}",color=gold,fontSize=13.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
                 Spacer(Modifier.height(16.dp))
                 for(row in 0..99) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     for(col in 1..3) {
                         val n=row*3+col
                         if(n<=300) {
                             val open=n<=unlocked
-                            Box(Modifier.weight(1f).padding(4.dp).height(60.dp).background(if(open) Brush.linearGradient(listOf(Color(0xFFFFE18A),Color(0xFFE5A83B))) else Brush.linearGradient(listOf(Color(0x884A6578),Color(0x88324459))),CircleShape).clickable(enabled=open){startLevel(n)},contentAlignment=Alignment.Center) {
-                                Text(if(open)"${"⭐".repeat(prefs.getInt("stars_$n",0))}\n$n" else "🔒",color=if(open)Color(0xFF32145F) else Color.White,fontWeight=FontWeight.Black,textAlign=TextAlign.Center)
+                            Box(Modifier.weight(1f).padding(4.dp).height(60.dp).shadow(if(open) 7.dp else 0.dp,CircleShape).background(if(open) Brush.linearGradient(listOf(chapterPalette(n)[1],Color(0xFFFFD66B),chapterPalette(n)[2])) else Brush.linearGradient(listOf(Color(0x884A6578),Color(0x88324459))),CircleShape).clickable(enabled=open){startLevel(n)},contentAlignment=Alignment.Center) {
+                                Column(horizontalAlignment=Alignment.CenterHorizontally) { if(open && prefs.getInt("stars_$n",0)>0) Text("⭐".repeat(prefs.getInt("stars_$n",0)),fontSize=9.sp); Text(if(open) "$n" else "🔒",color=if(open)Color(0xFF251B48) else Color.White,fontWeight=FontWeight.Black,textAlign=TextAlign.Center,fontSize=14.sp) }
                             }
                         } else Spacer(Modifier.weight(1f).padding(4.dp).height(60.dp))
                     }
@@ -404,7 +410,7 @@ fun GemQuestGame() {
             }
             "game" -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    Column { Text("GEM QUEST",color=gold,fontSize=24.sp,fontWeight=FontWeight.Black);Text("FASE $level  •  ${chapterName(level)}",color=Color.White,fontSize=11.sp) }
+                    Column { Text("GEM QUEST",color=gold,fontSize=24.sp,fontWeight=FontWeight.Black);Text("FASE $level  •  ${chapterName(level)}",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold) }
                     Text("🪙 $coins   ❤️ $lives",color=Color.White,fontWeight=FontWeight.Bold)
                 }
                 Spacer(Modifier.height(8.dp))

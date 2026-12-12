@@ -186,6 +186,7 @@ fun GemQuestGame() {
             val temp=preview[fr][fc]; preview[fr][fc]=preview[tr][tc]; preview[tr][tc]=temp
             board=preview.map { it.toList() }
             selected=null
+            audio.play("swap")
             scope.launch {
                 delay(if(reduceMotion) 1 else 115)
                 animateResult(result)
@@ -619,8 +620,8 @@ fun GemQuestGame() {
                         for(i in 0 until 12) {
                             val angle=(-Math.PI/2.0)+i*Math.PI/6.0
                             val radius=if(i%2==0).49 else .34
-                            val x=w*(.5+ kotlin.math.cos(angle)*radius)
-                            val y=h*(.5+ kotlin.math.sin(angle)*radius)
+                            val x=(w*(.5+ kotlin.math.cos(angle)*radius)).toFloat()
+                            val y=(h*(.5+ kotlin.math.sin(angle)*radius)).toFloat()
                             if(i==0) moveTo(x,y) else lineTo(x,y)
                         }; close()
                     }

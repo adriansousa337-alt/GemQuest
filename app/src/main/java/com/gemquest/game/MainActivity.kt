@@ -87,14 +87,14 @@ fun GemQuestGame() {
         }
     }
     var screen by remember { mutableStateOf("home") }
-    var board by remember { mutableStateOf(newBoard()) }
-    var score by remember { mutableIntStateOf(0) }
-    var moves by remember { mutableIntStateOf(25) }
+    var board by remember { mutableStateOf(loadSavedBoard(prefs.getString("board", null))) }
+    var score by remember { mutableIntStateOf(prefs.getInt("run_score", 0)) }
+    var moves by remember { mutableIntStateOf(prefs.getInt("run_moves", 25)) }
     var level by remember { mutableIntStateOf(prefs.getInt("level", 1)) }
     var coins by remember { mutableIntStateOf(prefs.getInt("coins", 0)) }
     var lives by remember { mutableIntStateOf(prefs.getInt("lives", 5)) }
     var best by remember { mutableIntStateOf(prefs.getInt("best", 0)) }
-    var collected by remember { mutableIntStateOf(0) }
+    var collected by remember { mutableIntStateOf(prefs.getInt("run_collected", 0)) }
     var unlocked by remember { mutableIntStateOf(prefs.getInt("unlocked", 1)) }
     var hammer by remember { mutableIntStateOf(prefs.getInt("hammer", 3)) }
     var shuffle by remember { mutableIntStateOf(prefs.getInt("shuffle", 3)) }
@@ -121,7 +121,7 @@ fun GemQuestGame() {
     fun save() {
         prefs.edit().putInt("level",level).putInt("coins",coins).putInt("lives",lives)
             .putInt("best",best).putInt("unlocked",unlocked).putInt("hammer",hammer)
-            .putInt("shuffle",shuffle).putInt("rainbow",rainbow).putBoolean("music",musicOn).putBoolean("effects",effectsOn).putBoolean("large_text",largeText).putBoolean("high_contrast",highContrast).putBoolean("reduce_motion",reduceMotion).apply()
+            .putInt("shuffle",shuffle).putInt("rainbow",rainbow).putBoolean("music",musicOn).putBoolean("effects",effectsOn).putBoolean("large_text",largeText).putBoolean("high_contrast",highContrast).putBoolean("reduce_motion",reduceMotion).putString("board",board.joinToString("|"){row->row.joinToString(",")}).putInt("run_score",score).putInt("run_moves",moves).putInt("run_collected",collected).putBoolean("in_progress",screen=="game" && !levelFinished).apply()
     }
     fun goalIsComplete():Boolean = if(level%5==0 && level%10!=0) collected>=collectGoal(level) else score>=targetFor(level)
     fun goalText(n:Int):String = when { n%10==0 -> "FASE BÔNUS! Alcance ${targetFor(n)} pontos"; n%5==0 -> "Colete ${collectGoal(n)} pedras de água 💧"; else -> "Alcance ${targetFor(n)} pontos" }
@@ -252,10 +252,10 @@ fun GemQuestGame() {
                         Spacer(Modifier.height(12.dp))
                         Text("Uma aventura mágica começa com uma combinação.",color=Color.White.copy(alpha=.9f),fontSize=12.sp,textAlign=TextAlign.Center)
                         Spacer(Modifier.height(18.dp))
-                        Button(onClick={startLevel(unlocked)},modifier=Modifier.fillMaxWidth().height(58.dp),
+                        Button(onClick={if(prefs.getBoolean("in_progress",false)){screen="game"}else startLevel(unlocked)},modifier=Modifier.fillMaxWidth().height(58.dp),
                             shape=RoundedCornerShape(20.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFFFD84D)),
                             elevation=ButtonDefaults.buttonElevation(defaultElevation=8.dp)) {
-                            Text("▶  CONTINUAR A AVENTURA",color=Color(0xFF35115F),fontSize=16.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
+                            Text(if(prefs.getBoolean("in_progress",false)) "▶  RETOMAR A AVENTURA" else "▶  COMEÇAR A AVENTURA",color=Color(0xFF35115F),fontSize=16.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
                         }
                         Text("FASE $unlocked  •  TOQUE PARA JOGAR",color=Color.White.copy(alpha=.9f),fontSize=10.sp,fontWeight=FontWeight.Bold)
                     }
@@ -490,6 +490,13 @@ private fun targetFor(level:Int)=800+(level-1)*100+((level-1)/10)*250
 private fun collectGoal(level:Int)=10+level/5
 private fun todayKey()=SimpleDateFormat("yyyyMMdd",Locale.US).format(Date())
 private fun newBoard():List<List<String>> = Match3Engine.newBoard()
+private fun loadSavedBoard(encoded: String?): List<List<String>> {
+    if (encoded.isNullOrBlank()) return Match3Engine.newBoard()
+    return runCatching {
+        val rows = encoded.split("|").map { row -> row.split(",") }
+        if (rows.size == 8 && rows.all { it.size == 8 }) rows else Match3Engine.newBoard()
+    }.getOrElse { Match3Engine.newBoard() }
+}
 /*
 private fun legacyNewBoard():List<List<String>> {
     repeat(300) {

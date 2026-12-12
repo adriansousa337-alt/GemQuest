@@ -108,6 +108,7 @@ fun GemQuestGame() {
     SideEffect {
         audio.setMusicEnabled(musicOn)
         audio.setEffectsEnabled(effectsOn)
+        audio.setScene(if (popup.contains("CONCLUÍDA")) "victory" else if (screen == "game") "game" else "menu")
     }
     var message by remember { mutableStateOf("Combine 3 elementos iguais para liberar magia!") }
     var popup by remember { mutableStateOf("") }

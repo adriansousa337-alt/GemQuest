@@ -18,7 +18,8 @@ internal object Match3Engine {
         val cascades: Int,
         val specialCreated: String? = null,
         val valid: Boolean = true,
-        val collected: Map<String, Int> = emptyMap()
+        val collected: Map<String, Int> = emptyMap(),
+        val animationFrames: List<List<List<String>>> = emptyList()
     )
 
     fun color(tile: String): String = if (tile == "🌈") tile else tile.substringBefore("~")
@@ -165,6 +166,7 @@ internal object Match3Engine {
         var pending = initial.toMutableSet()
         var specialCreated: String? = null
         val collected = mutableMapOf<String, Int>()
+        val animationFrames = mutableListOf<List<List<String>>>()
         while (pending.isNotEmpty() && cascade <= 30) {
             // Preserve a newly-created special at the swap destination.
             if (preserve != null && cascade == 1 && created != null) {
@@ -179,6 +181,10 @@ internal object Match3Engine {
                 val gemColor = color(board[r][c])
                 if (gemColor != "🌈") collected[gemColor] = (collected[gemColor] ?: 0) + 1
             }
+            val flashFrame = board.mapIndexed { r, row -> row.mapIndexed { c, gem -> if ((r to c) in expanded) "✨" else gem } }
+            animationFrames.add(flashFrame)
+            val clearedFrame = board.mapIndexed { r, row -> row.mapIndexed { c, gem -> if ((r to c) in expanded) "" else gem } }
+            animationFrames.add(clearedFrame)
             for (c in 0 until SIZE) {
                 val survivors = (0 until SIZE).map { board[it][c] }
                     .filterIndexed { index, _ -> (index to c) !in expanded }
@@ -186,6 +192,7 @@ internal object Match3Engine {
                 val column = fill + survivors
                 for (r in 0 until SIZE) board[r][c] = column[r]
             }
+            animationFrames.add(board.map { it.toList() })
             pending = findRuns(board).cells.toMutableSet()
             cascade++
         }
@@ -193,7 +200,7 @@ internal object Match3Engine {
             val fresh = newBoard()
             for (r in 0 until SIZE) for (c in 0 until SIZE) board[r][c] = fresh[r][c]
         }
-        return Result(board.map { it.toList() }, total, removedTotal, cascade - 1, specialCreated, collected = collected)
+        return Result(board.map { it.toList() }, total, removedTotal, cascade - 1, specialCreated, collected = collected, animationFrames = animationFrames)
     }
 
     private fun expandSpecials(board: List<List<String>>, cells: Set<Pair<Int, Int>>): Set<Pair<Int, Int>> {

@@ -338,7 +338,7 @@ fun GemQuestGame() {
                 }
                 Spacer(Modifier.height(13.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    HomeStat("❤️","${lives}","VIDAS",Modifier.weight(1f)); HomeStat("🏆","${best}","RECORDE",Modifier.weight(1f)); HomeStat("⭐","${(1..unlocked.coerceAtMost(300)).sumOf { prefs.getInt("stars_$"+"it",0) }}","ESTRELAS",Modifier.weight(1f))
+                    HomeStat("❤️","${lives}","VIDAS",Modifier.weight(1f)); HomeStat("🏆","${best}","RECORDE",Modifier.weight(1f)); HomeStat("⭐","${(1..unlocked.coerceAtMost(300)).sumOf { prefs.getInt("stars_${it}",0) }}","ESTRELAS",Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {

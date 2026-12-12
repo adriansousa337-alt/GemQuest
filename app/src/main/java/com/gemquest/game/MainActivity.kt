@@ -117,6 +117,7 @@ fun GemQuestGame() {
     var activePower by remember { mutableStateOf("") }
     var invalidSwapInProgress by remember { mutableStateOf(false) }
     var levelFinished by remember { mutableStateOf(false) }
+    var showTutorial by remember { mutableStateOf(!prefs.getBoolean("tutorial_seen", false)) }
 
     fun save() {
         prefs.edit().putInt("level",level).putInt("coins",coins).putInt("lives",lives)
@@ -144,6 +145,7 @@ fun GemQuestGame() {
             message="Você avançou! Recompensa: $reward moedas."
         } else {
             lives=(lives-1).coerceAtLeast(0)
+            if(lives<5) prefs.edit().putLong("life_stamp",System.currentTimeMillis()).apply()
             audio.play("lose")
             popup="💔 FIM DOS MOVIMENTOS"
             message="Não foi dessa vez. Tente novamente!"
@@ -226,6 +228,23 @@ fun GemQuestGame() {
     }
 
     LaunchedEffect(popup) { if(popup.isNotEmpty()){delay(1600);popup=""} }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            if (lives < 5) {
+                val now = System.currentTimeMillis()
+                val last = prefs.getLong("life_stamp", now)
+                val gained = ((now - last).coerceAtLeast(0L) / 1_200_000L).toInt()
+                if (gained > 0) {
+                    lives = minOf(5, lives + gained)
+                    val remainder = (now - last) % 1_200_000L
+                    if (lives < 5) prefs.edit().putLong("life_stamp", now - remainder).apply()
+                    else prefs.edit().remove("life_stamp").apply()
+                    save()
+                }
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFFF329B),Color(0xFF743BFF),Color(0xFF174BD8),Color(0xFF07152F))))) {
         when(screen) {
@@ -437,6 +456,18 @@ fun GemQuestGame() {
                 }
             }
         }
+    }
+    if(showTutorial) {
+        AlertDialog(
+            onDismissRequest = { showTutorial=false; prefs.edit().putBoolean("tutorial_seen",true).apply() },
+            title = { Text("Bem-vindo ao GemQuest!") },
+            text = { Text("Deslize uma pedra para trocar de lugar e alinhe 3 ou mais elementos iguais. Quatro criam um raio, cinco criam uma bomba de cor e formatos em L ou T criam uma explosão. Use DICA quando ficar sem ideias. As vidas voltam com o tempo.") },
+            confirmButton = {
+                TextButton(onClick={showTutorial=false;prefs.edit().putBoolean("tutorial_seen",true).apply()}) {
+                    Text("ENTENDI")
+                }
+            }
+        )
     }
 }
 

@@ -27,6 +27,7 @@ internal class GameAudio(context: Context) {
     private val loadedSounds = mutableSetOf<Int>()
     private val queuedPlays = mutableMapOf<Int, Int>()
     private var musicPlayer: MediaPlayer? = null
+    private var musicScene = "menu"
     private var musicEnabled = true
     private var effectsEnabled = true
     private var foreground = true
@@ -42,10 +43,11 @@ internal class GameAudio(context: Context) {
         }
         val dir = File(appContext.cacheDir, "gemquest_audio").apply { mkdirs() }
         val effects = mapOf(
-            "swap" to listOf(520.0, 660.0),
-            "match" to listOf(660.0, 880.0, 1046.0),
-            "cascade" to listOf(523.0, 659.0, 784.0, 988.0, 1174.0),
-            "special" to listOf(392.0, 587.0, 784.0, 1174.0),
+            "select" to listOf(740.0),
+            "swap" to listOf(440.0, 587.0),
+            "match" to listOf(523.0, 659.0, 784.0),
+            "cascade" to listOf(587.0, 698.0, 880.0, 1046.0, 1174.0),
+            "special" to listOf(392.0, 523.0, 659.0, 784.0, 1046.0),
             "win" to listOf(523.0, 659.0, 784.0, 1046.0, 1318.0),
             "lose" to listOf(440.0, 370.0, 294.0)
         )
@@ -54,16 +56,34 @@ internal class GameAudio(context: Context) {
             if (!file.exists()) writeTone(file, notes, 0.105)
             sounds[name] = soundPool.load(file.absolutePath, 1)
         }
-        val music = File(dir, "gentle_magic_v2.wav")
-        if (!music.exists()) writeMusic(music)
+        val scenes = listOf("menu", "game", "victory")
+        scenes.forEachIndexed { index, scene ->
+            val track = File(dir, "gemquest_" + scene + ".wav")
+            if (!track.exists()) writeMusic(track, index)
+        }
+        loadSceneMusic(dir, musicScene)
+    }
+
+    fun setScene(scene: String) {
+        val next = if (scene == "game" || scene == "victory") scene else "menu"
+        if (next == musicScene) return
+        musicScene = next
+        val dir = File(appContext.cacheDir, "gemquest_audio")
+        runCatching { musicPlayer?.stop(); musicPlayer?.release(); musicPlayer = null }
+        loadSceneMusic(dir, musicScene)
+    }
+
+    private fun loadSceneMusic(dir: File, scene: String) {
+        val track = File(dir, "gemquest_" + scene + ".wav")
         runCatching {
             musicPlayer = MediaPlayer().apply {
-                setDataSource(music.absolutePath)
+                setDataSource(track.absolutePath)
                 isLooping = true
-                setVolume(0.22f, 0.22f)
+                setVolume(0.16f, 0.16f)
                 prepare()
             }
         }
+        updateMusic()
     }
 
     fun setMusicEnabled(enabled: Boolean) {
@@ -128,9 +148,9 @@ internal class GameAudio(context: Context) {
         writeWav(file, samples.toShortArray(), rate)
     }
 
-    private fun writeMusic(file: File) {
+    private fun writeMusic(file: File, style: Int) {
         val rate = 22050
-        val seconds = 32
+        val seconds = 40
         val samples = ShortArray(rate * seconds)
         // Original, calm fantasy soundtrack: warm chords, soft plucks and a gentle bass.
         // A slower four-chord progression avoids the sharp, repetitive chiptune feel.
@@ -154,7 +174,7 @@ internal class GameAudio(context: Context) {
             523.25, 392.00, 440.00, 329.63, 392.00, 329.63, 293.66, 261.63,
             349.23, 440.00, 392.00, 329.63, 293.66, 392.00, 329.63, 261.63
         )
-        val beat = 1.0
+        val beat = if (style == 1) 0.82 else if (style == 2) 0.72 else 1.08
         for (i in samples.indices) {
             val t = i.toDouble() / rate
             val chordIndex = ((t / 8.0).toInt() % chords.size)

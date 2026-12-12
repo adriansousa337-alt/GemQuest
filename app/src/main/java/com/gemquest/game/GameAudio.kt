@@ -53,29 +53,29 @@ internal class GameAudio(context: Context) {
             }
         }
         worker.execute {
-            val dir = File(appContext.cacheDir, "gemquest_audio_v4").apply { mkdirs() }
+            val dir = File(appContext.cacheDir, "gemquest_audio_v5").apply { mkdirs() }
             val effects = mapOf(
-                "select" to listOf(659.25, 987.77),
-                "swap" to listOf(392.00, 523.25, 659.25),
-                "match" to listOf(523.25, 659.25, 783.99, 1046.50),
-                "cascade" to listOf(523.25, 659.25, 783.99, 987.77, 1174.66, 1396.91),
-                "special" to listOf(392.00, 523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98),
+                "select" to listOf(587.33, 783.99),
+                "swap" to listOf(440.00, 587.33),
+                "match" to listOf(587.33, 698.46, 880.00, 1046.50),
+                "cascade" to listOf(523.25, 659.25, 783.99, 987.77, 1174.66),
+                "special" to listOf(392.00, 523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98),
                 "win" to listOf(523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51, 1567.98),
-                "lose" to listOf(392.00, 349.23, 293.66)
+                "lose" to listOf(392.00, 369.99, 329.63)
             )
             effects.forEach { (name, notes) ->
-                val file = File(dir, "${name}_fantasy_v4.wav")
-                if (!file.exists()) writeEffect(file, notes, if (name == "select") .075 else .105)
+                val file = File(dir, "${name}_fantasy_v5.wav")
+                if (!file.exists()) writeEffect(file, notes, if (name == "select") .060 else if (name == "match") .085 else .095)
             }
             // Prepare only the menu soundtrack on first launch. Gameplay and victory
             // tracks are synthesized lazily when their scenes are first opened.
-            val menuTrack = File(dir, "gemquest_menu_orchestral_v4.wav")
+            val menuTrack = File(dir, "gemquest_menu_orchestral_v5.wav")
             if (!menuTrack.exists()) writeMusic(menuTrack, 0)
             if (!released) main.post {
                 if (released) return@post
                 audioFilesReady = true
                 effects.forEach { (name, _) ->
-                    val file = File(dir, "${name}_fantasy_v4.wav")
+                    val file = File(dir, "${name}_fantasy_v5.wav")
                     sounds[name] = soundPool.load(file.absolutePath, 1)
                 }
                 loadSceneMusic(dir, musicScene)
@@ -88,14 +88,14 @@ internal class GameAudio(context: Context) {
         if (next == musicScene) return
         musicScene = next
         if (audioFilesReady && !released) {
-            val dir = File(appContext.cacheDir, "gemquest_audio_v4")
+            val dir = File(appContext.cacheDir, "gemquest_audio_v5")
             loadSceneMusic(dir, musicScene)
         }
     }
 
     private fun loadSceneMusic(dir: File, scene: String) {
         if (released) return
-        val track = File(dir, "gemquest_${scene}_orchestral_v4.wav")
+        val track = File(dir, "gemquest_${scene}_orchestral_v5.wav")
         if (!track.exists()) {
             worker.execute {
                 if (!track.exists() && !released) writeMusic(track, if (scene == "game") 1 else 2)
@@ -169,9 +169,9 @@ internal class GameAudio(context: Context) {
         val volume = when (name) {
             "select" -> .10f
             "swap" -> .18f
-            "match" -> .25f
-            "cascade" -> .29f
-            "special", "win" -> .34f
+            "match" -> .20f
+            "cascade" -> .24f
+            "special", "win" -> .29f
             else -> .19f
         }
         runCatching { soundPool.play(id, volume, volume, 1, 0, 1f) }
@@ -214,17 +214,17 @@ internal class GameAudio(context: Context) {
             val count = (rate * noteSeconds).toInt()
             repeat(count) { i ->
                 val t = i.toDouble() / rate
-                val attack = minOf(1.0, i / (rate * .006).toDouble())
-                val release = minOf(1.0, (count - i) / (rate * .018).toDouble())
-                val decay = kotlin.math.exp(-t * 6.2)
-                val vibrato = 1.0 + sin(2.0 * PI * 5.2 * t) * .0025
+                val attack = minOf(1.0, i / (rate * .010).toDouble())
+                val release = minOf(1.0, (count - i) / (rate * .030).toDouble())
+                val decay = kotlin.math.exp(-t * 4.4)
+                val vibrato = 1.0 + sin(2.0 * PI * 4.8 * t) * .0012
                 val f = frequency * vibrato
                 val fundamental = sin(2.0 * PI * f * t)
-                val second = sin(2.0 * PI * f * 2.01 * t) * .34
-                val third = sin(2.0 * PI * f * 3.98 * t) * .12
-                val shimmer = sin(2.0 * PI * f * 5.02 * t) * .035
-                val body = (fundamental + second + third + shimmer) * attack * release * decay
-                samples.add((body * 4300.0).toInt().toShort())
+                val second = sin(2.0 * PI * f * 2.0 * t) * .20
+                val third = sin(2.0 * PI * f * 3.0 * t) * .055
+                val softBell = sin(2.0 * PI * f * 4.01 * t) * .018
+                val body = (fundamental + second + third + softBell) * attack * release * decay
+                samples.add((body * 5200.0).toInt().toShort())
             }
             if (index != notes.lastIndex) repeat((rate * .018).toInt()) { samples.add(0) }
         }

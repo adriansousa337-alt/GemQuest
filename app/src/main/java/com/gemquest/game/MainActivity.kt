@@ -238,7 +238,7 @@ fun GemQuestGame() {
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick={screen="map"},modifier=Modifier.weight(1f)){Text("MAPA")}
-                    Button(onClick={ {startLevel(level)} },modifier=Modifier.weight(1.3f),colors=ButtonDefaults.buttonColors(containerColor=gold)){Text("↻ RECOMEÇAR",color=Color(0xFF32145F),fontWeight=FontWeight.Black)}
+                    Button(onClick={startLevel(level)},modifier=Modifier.weight(1.3f),colors=ButtonDefaults.buttonColors(containerColor=gold)){Text("↻ RECOMEÇAR",color=Color(0xFF32145F),fontWeight=FontWeight.Black)}
                 }
                 if(popup.contains("CONCLUÍDA") || popup.contains("FIM DOS")) {
                     Spacer(Modifier.height(5.dp))

@@ -102,7 +102,7 @@ fun GemQuestGame() {
     var shuffle by remember { mutableIntStateOf(prefs.getInt("shuffle", 3)) }
     var rainbow by remember { mutableIntStateOf(prefs.getInt("rainbow", 1)) }
     var musicOn by remember { mutableStateOf(prefs.getBoolean("music", true)) }
-    var effectsOn by remember { mutableStateOf(prefs.getBoolean("effects", false)) }
+    var effectsOn by remember { mutableStateOf(prefs.getBoolean("effects", true)) }
     var largeText by remember { mutableStateOf(prefs.getBoolean("large_text", false)) }
     var highContrast by remember { mutableStateOf(prefs.getBoolean("high_contrast", false)) }
     var reduceMotion by remember { mutableStateOf(prefs.getBoolean("reduce_motion", false)) }
@@ -122,10 +122,10 @@ fun GemQuestGame() {
     var levelFinished by remember { mutableStateOf(false) }
     var showTutorial by remember { mutableStateOf(!prefs.getBoolean("tutorial_seen", false)) }
     LaunchedEffect(Unit) {
-        if (!prefs.getBoolean("audio_tuned_v2", false)) {
-            prefs.edit().putBoolean("effects", false).putBoolean("audio_tuned_v2", true).apply()
-            effectsOn = false
-            audio.setEffectsEnabled(false)
+        if (!prefs.getBoolean("audio_tuned_v3", false)) {
+            prefs.edit().putBoolean("effects", true).putBoolean("audio_tuned_v3", true).apply()
+            effectsOn = true
+            audio.setEffectsEnabled(true)
         }
     }
 
@@ -135,9 +135,9 @@ fun GemQuestGame() {
             .putInt("shuffle",shuffle).putInt("rainbow",rainbow).putBoolean("music",musicOn).putBoolean("effects",effectsOn).putBoolean("large_text",largeText).putBoolean("high_contrast",highContrast).putBoolean("reduce_motion",reduceMotion).putString("board",board.joinToString("|"){row->row.joinToString(",")}).putInt("run_score",score).putInt("run_moves",moves).putInt("run_collected",collected).putBoolean("in_progress",screen=="game" && !levelFinished).apply()
     }
     fun goalIsComplete():Boolean = if(level%5==0 && level%10!=0) collected>=collectGoal(level) else score>=targetFor(level)
-    fun goalText(n:Int):String = when { n%10==0 -> "FASE BÔNUS! Alcance ${targetFor(n)} pontos"; n%5==0 -> "Colete ${collectGoal(n)} pedras de água 💧"; else -> "Alcance ${targetFor(n)} pontos" }
+    fun goalText(n:Int):String = when { n%10==0 -> "DESAFIO DO GUARDIÃO! Alcance ${targetFor(n)} pontos"; n%5==0 -> "Colete ${collectGoal(n)} cristais ${collectGemForLevel(n)}"; else -> "Alcance ${targetFor(n)} pontos" }
     fun startLevel(n:Int) {
-        level=n; score=0; collected=0; moves=if(n%10==0) 30 else 25; board=newBoard(); selected=null; hintPair=null; activePower=""; levelFinished=false; popup=""
+        level=n; score=0; collected=0; moves=when { n%10==0 -> 30; n%5==0 -> 24; else -> (25-((n-1)/20).coerceAtMost(5)) }; board=newBoard(); selected=null; hintPair=null; activePower=""; levelFinished=false; popup=""
         message=goalText(n)+" para concluir a fase!"
         screen="game"; save()
     }
@@ -190,7 +190,7 @@ fun GemQuestGame() {
                 delay(if(reduceMotion) 1 else 115)
                 animateResult(result)
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
+                if(level%5==0 && level%10!=0) collected += (result.collected[collectGemForLevel(level)] ?: 0)
                 if (result.specialCreated != null) audio.play("special")
                 else if (result.cascades > 1) audio.play("cascade")
                 else audio.play("match")
@@ -288,7 +288,7 @@ fun GemQuestGame() {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF071725),Color(0xFF123A50),Color(0xFF0B2540),Color(0xFF061321))))) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(chapterPalette(level)))) {
         when(screen) {
             "home" -> Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
@@ -404,12 +404,12 @@ fun GemQuestGame() {
             }
             "game" -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    Column { Text("GEM QUEST",color=gold,fontSize=24.sp,fontWeight=FontWeight.Black);Text("FASE $level",color=Color.White,fontSize=11.sp) }
+                    Column { Text("GEM QUEST",color=gold,fontSize=24.sp,fontWeight=FontWeight.Black);Text("FASE $level  •  ${chapterName(level)}",color=Color.White,fontSize=11.sp) }
                     Text("🪙 $coins   ❤️ $lives",color=Color.White,fontWeight=FontWeight.Bold)
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Stat("PONTOS",score.toString(),Modifier.weight(1f));Stat("META",if(level%5==0 && level%10!=0) "$collected/${collectGoal(level)}" else targetFor(level).toString(),Modifier.weight(1f));Stat("JOGADAS",moves.toString(),Modifier.weight(1f))
+                    Stat("PONTOS",score.toString(),Modifier.weight(1f));Stat("META",if(level%5==0 && level%10!=0) "$collected/${collectGoal(level)} ${collectGemForLevel(level)}" else targetFor(level).toString(),Modifier.weight(1f));Stat("JOGADAS",moves.toString(),Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(message,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
@@ -423,7 +423,7 @@ fun GemQuestGame() {
                 }
                 Spacer(Modifier.height(8.dp))
                 Box(contentAlignment=Alignment.TopCenter) {
-                    Column(Modifier.fillMaxWidth().shadow(12.dp,RoundedCornerShape(18.dp)).background(Color(0xDD0B2034),RoundedCornerShape(18.dp)).padding(5.dp)) {
+                    Column(Modifier.fillMaxWidth().shadow(12.dp,RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xEE172D55),Color(0xEE30265E),Color(0xEE153B59))),RoundedCornerShape(18.dp)).padding(5.dp)) {
                         board.forEachIndexed { r,row ->
                             Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                                 row.forEachIndexed { c,gem ->
@@ -560,70 +560,91 @@ fun GemQuestGame() {
 
 
 @Composable private fun GemVisual(face: String, largeText: Boolean, modifier: Modifier = Modifier, isSpecial: Boolean = false) {
-    if (face.isBlank()) {
-        Spacer(modifier)
-        return
-    }
+    if (face.isBlank()) { Spacer(modifier); return }
     val base = when (face) {
-        "💎" -> Color(0xFF39D8E8)
-        "🔥" -> Color(0xFFFF7948)
-        "💧" -> Color(0xFF438CFF)
-        "🌿" -> Color(0xFF55D69A)
-        "⚡" -> Color(0xFFFFD34E)
-        "🔮" -> Color(0xFFB18BFF)
-        "💥" -> Color(0xFFFF8A50)
-        "🌈" -> Color(0xFFB68BFF)
+        "💎" -> Color(0xFF36D9F5)
+        "🔥" -> Color(0xFFFF7048)
+        "💧" -> Color(0xFF438BFF)
+        "🌿" -> Color(0xFF62D66F)
+        "⚡" -> Color(0xFFFFD23F)
+        "🔮" -> Color(0xFFB47AFF)
+        "💥" -> Color(0xFFFF8A48)
+        "🌈" -> Color(0xFFB68CFF)
         "✨" -> Color(0xFFFFE58A)
         else -> Color(0xFF8CD8E8)
     }
+    val rune = when(face) {
+        "💎" -> "✦"; "🔥" -> "♨"; "💧" -> "●"; "🌿" -> "❧"
+        "⚡" -> "ϟ"; "🔮" -> "✧"; "💥" -> "✹"; "🌈" -> "✦"; else -> "✧"
+    }
     Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().padding(2.dp)) {
-            val w = size.width
-            val h = size.height
-            val gem = Path().apply {
-                moveTo(w * .5f, h * .04f)
-                lineTo(w * .86f, h * .22f)
-                lineTo(w * .96f, h * .48f)
-                lineTo(w * .5f, h * .96f)
-                lineTo(w * .04f, h * .48f)
-                lineTo(w * .14f, h * .22f)
-                close()
+        Canvas(Modifier.fillMaxSize().padding(1.dp)) {
+            val w=size.width; val h=size.height
+            val shape=Path().apply {
+                when(face) {
+                    "🔥" -> {
+                        moveTo(w*.50f,h*.04f); cubicTo(w*.63f,h*.23f,w*.91f,h*.35f,w*.83f,h*.65f)
+                        cubicTo(w*.78f,h*.91f,w*.61f,h*.98f,w*.43f,h*.94f)
+                        cubicTo(w*.13f,h*.88f,w*.08f,h*.62f,w*.25f,h*.40f)
+                        cubicTo(w*.27f,h*.58f,w*.42f,h*.54f,w*.40f,h*.34f)
+                        cubicTo(w*.49f,h*.24f,w*.48f,h*.14f,w*.50f,h*.04f); close()
+                    }
+                    "💧" -> {
+                        moveTo(w*.50f,h*.03f); cubicTo(w*.65f,h*.28f,w*.91f,h*.55f,w*.84f,h*.73f)
+                        cubicTo(w*.79f,h*.93f,w*.65f,h*.98f,w*.50f,h*.98f)
+                        cubicTo(w*.30f,h*.98f,w*.13f,h*.85f,w*.15f,h*.65f)
+                        cubicTo(w*.17f,h*.48f,w*.38f,h*.20f,w*.50f,h*.03f); close()
+                    }
+                    "🌿" -> {
+                        moveTo(w*.50f,h*.04f); cubicTo(w*.94f,h*.17f,w*.97f,h*.64f,w*.52f,h*.95f)
+                        cubicTo(w*.08f,h*.79f,w*.03f,h*.29f,w*.50f,h*.04f); close()
+                    }
+                    "⚡" -> {
+                        moveTo(w*.58f,h*.02f); lineTo(w*.20f,h*.56f); lineTo(w*.45f,h*.56f)
+                        lineTo(w*.34f,h*.98f); lineTo(w*.83f,h*.36f); lineTo(w*.56f,h*.38f); close()
+                    }
+                    "🔮" -> {
+                        moveTo(w*.50f,h*.04f); cubicTo(w*.78f,h*.04f,w*.96f,h*.25f,w*.96f,h*.50f)
+                        cubicTo(w*.96f,h*.77f,w*.76f,h*.96f,w*.50f,h*.96f)
+                        cubicTo(w*.23f,h*.96f,w*.04f,h*.77f,w*.04f,h*.50f)
+                        cubicTo(w*.04f,h*.24f,w*.23f,h*.04f,w*.50f,h*.04f); close()
+                    }
+                    "💥" -> {
+                        for(i in 0 until 12) {
+                            val angle=(-Math.PI/2.0)+i*Math.PI/6.0
+                            val radius=if(i%2==0).49 else .34
+                            val x=w*(.5+ kotlin.math.cos(angle)*radius)
+                            val y=h*(.5+ kotlin.math.sin(angle)*radius)
+                            if(i==0) moveTo(x,y) else lineTo(x,y)
+                        }; close()
+                    }
+                    "🌈" -> {
+                        moveTo(w*.50f,h*.04f); cubicTo(w*.80f,h*.04f,w*.96f,h*.27f,w*.96f,h*.52f)
+                        cubicTo(w*.96f,h*.79f,w*.75f,h*.96f,w*.50f,h*.96f)
+                        cubicTo(w*.24f,h*.96f,w*.04f,h*.78f,w*.04f,h*.52f)
+                        cubicTo(w*.04f,h*.27f,w*.21f,h*.04f,w*.50f,h*.04f); close()
+                    }
+                    else -> {
+                        moveTo(w*.50f,h*.03f); lineTo(w*.88f,h*.24f); lineTo(w*.96f,h*.50f)
+                        lineTo(w*.50f,h*.97f); lineTo(w*.04f,h*.50f); lineTo(w*.13f,h*.24f); close()
+                    }
+                }
             }
-            drawCircle(base.copy(alpha = .22f), radius = w * .48f)
-            drawPath(gem, Brush.linearGradient(listOf(Color.White.copy(alpha = .92f), base, Color.Black.copy(alpha = .30f))))
-            val facet = Path().apply {
-                moveTo(w * .14f, h * .22f)
-                lineTo(w * .5f, h * .04f)
-                lineTo(w * .86f, h * .22f)
-                lineTo(w * .5f, h * .38f)
-                close()
+            drawCircle(base.copy(alpha=.28f),radius=w*.49f)
+            drawPath(shape,Brush.linearGradient(listOf(Color.White.copy(alpha=.98f),base,base.copy(red=base.red*.48f,green=base.green*.48f,blue=base.blue*.62f))))
+            val shine=Path().apply {
+                moveTo(w*.15f,h*.23f); lineTo(w*.50f,h*.07f); lineTo(w*.84f,h*.23f)
+                lineTo(w*.50f,h*.40f); close()
             }
-            drawPath(facet, Color.White.copy(alpha = .34f))
-            val leftFacet = Path().apply {
-                moveTo(w * .14f, h * .22f)
-                lineTo(w * .5f, h * .38f)
-                lineTo(w * .5f, h * .96f)
-                lineTo(w * .04f, h * .48f)
-                close()
-            }
-            drawPath(leftFacet, Color.White.copy(alpha = .12f))
-            val rightFacet = Path().apply {
-                moveTo(w * .86f, h * .22f)
-                lineTo(w * .5f, h * .38f)
-                lineTo(w * .5f, h * .96f)
-                lineTo(w * .96f, h * .48f)
-                close()
-            }
-            drawPath(rightFacet, Color.Black.copy(alpha = .10f))
-            drawLine(Color.White.copy(alpha = .78f), Offset(w * .23f, h * .25f), Offset(w * .42f, h * .16f), strokeWidth = w * .055f)
+            drawPath(shine,Color.White.copy(alpha=.36f))
+            drawLine(Color.White.copy(alpha=.86f),Offset(w*.22f,h*.25f),Offset(w*.39f,h*.17f),strokeWidth=w*.055f)
+            drawCircle(Color.White.copy(alpha=.24f),radius=w*.045f,center=Offset(w*.72f,h*.30f))
         }
-        if (isSpecial) {
-            Text(
-                text = when (face) { "⚡" -> "ϟ"; "💥" -> "✹"; "🌈" -> "✦"; else -> "✧" },
-                color = Color.White,
-                fontSize = if (largeText) 25.sp else 20.sp,
-                fontWeight = FontWeight.Black
-            )
+        Text(rune,color=Color.White.copy(alpha=.94f),fontSize=if(largeText) 22.sp else 17.sp,fontWeight=FontWeight.Black)
+        if(isSpecial) {
+            Box(Modifier.fillMaxSize().padding(1.dp),contentAlignment=Alignment.TopEnd) {
+                Text("✦",color=Color(0xFFFFF2A1),fontSize=if(largeText) 12.sp else 10.sp,fontWeight=FontWeight.Black)
+            }
         }
     }
 }
@@ -673,6 +694,32 @@ fun GemQuestGame() {
     Button(onClick=action,modifier=modifier.height(56.dp),contentPadding=PaddingValues(2.dp),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xDD242956))) {
         Column(horizontalAlignment=Alignment.CenterHorizontally){Text("$icon $count",fontSize=15.sp);Text(label,fontSize=8.sp,fontWeight=FontWeight.Black,color=Color.White)}
     }
+}
+
+private fun collectGemForLevel(level: Int): String = gems[((level / 5) - 1).coerceAtLeast(0) % gems.size]
+private fun chapterName(level: Int): String = when (((level - 1) / 20) % 10) {
+    0 -> "Bosque Encantado"
+    1 -> "Cavernas de Cristal"
+    2 -> "Reino das Chamas"
+    3 -> "Abismo Oceânico"
+    4 -> "Céu das Tempestades"
+    5 -> "Jardins Lunares"
+    6 -> "Montanhas Rúnicas"
+    7 -> "Templo Dourado"
+    8 -> "Terra das Sombras"
+    else -> "Castelo Celestial"
+}
+private fun chapterPalette(level: Int): List<Color> = when (((level - 1) / 20) % 10) {
+    0 -> listOf(Color(0xFF102D3B), Color(0xFF155B55), Color(0xFF102A46), Color(0xFF091A31))
+    1 -> listOf(Color(0xFF182C58), Color(0xFF345A8C), Color(0xFF34275F), Color(0xFF101A3B))
+    2 -> listOf(Color(0xFF54233C), Color(0xFF9A493B), Color(0xFF4A244E), Color(0xFF1C1838))
+    3 -> listOf(Color(0xFF0A4963), Color(0xFF167F91), Color(0xFF164D79), Color(0xFF0A2448))
+    4 -> listOf(Color(0xFF27356C), Color(0xFF526FB0), Color(0xFF373E83), Color(0xFF151C46))
+    5 -> listOf(Color(0xFF3D285E), Color(0xFF80528D), Color(0xFF354B78), Color(0xFF171E43))
+    6 -> listOf(Color(0xFF343D58), Color(0xFF657B91), Color(0xFF3B5274), Color(0xFF171F39))
+    7 -> listOf(Color(0xFF654B24), Color(0xFFB17A35), Color(0xFF72513E), Color(0xFF281D39))
+    8 -> listOf(Color(0xFF241E48), Color(0xFF573B76), Color(0xFF382B67), Color(0xFF10152F))
+    else -> listOf(Color(0xFF1E4166), Color(0xFF5C83B0), Color(0xFF594F91), Color(0xFF151B43))
 }
 private fun targetFor(level:Int)=800+(level-1)*100+((level-1)/10)*250
 private fun collectGoal(level:Int)=10+level/5

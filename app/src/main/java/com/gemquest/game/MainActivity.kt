@@ -455,7 +455,7 @@ fun GemQuestGame() {
                                             else {
                                                 val from=selected
                                                 if(from!=null && (abs(from.first-r)+abs(from.second-c)==1)) makeMove(from.first,from.second,r,c)
-                                                else { selected=r to c; audio.play("select") }
+                                                else { selected=r to c; Unit }
                                             }
                                         },contentAlignment=Alignment.Center) {
                                             AnimatedContent(

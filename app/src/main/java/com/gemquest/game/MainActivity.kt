@@ -68,13 +68,6 @@ class MainActivity : ComponentActivity() {
 fun GemQuestGame() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("gemquest_save", Context.MODE_PRIVATE) }
-    LaunchedEffect(Unit) {
-        if (!prefs.getBoolean("audio_tuned_v2", false)) {
-            prefs.edit().putBoolean("effects", false).putBoolean("audio_tuned_v2", true).apply()
-            effectsOn = false
-            audio.setEffectsEnabled(false)
-        }
-    }
     val audio = remember { GameAudio(context) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -126,6 +119,13 @@ fun GemQuestGame() {
     var isResolving by remember { mutableStateOf(false) }
     var levelFinished by remember { mutableStateOf(false) }
     var showTutorial by remember { mutableStateOf(!prefs.getBoolean("tutorial_seen", false)) }
+    LaunchedEffect(Unit) {
+        if (!prefs.getBoolean("audio_tuned_v2", false)) {
+            prefs.edit().putBoolean("effects", false).putBoolean("audio_tuned_v2", true).apply()
+            effectsOn = false
+            audio.setEffectsEnabled(false)
+        }
+    }
 
     fun save() {
         prefs.edit().putInt("level",level).putInt("coins",coins).putInt("lives",lives)

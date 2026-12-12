@@ -103,8 +103,8 @@ fun GemQuestGame() {
             score+=gained; coins+=maxOf(1,result.removed/2); moves--
             message=when {
                 result.specialCreated=="🌈" -> "BOMBA DE COR! Limpa todas as pedras da mesma cor!"
-                result.specialCreated=="B" -> "EXPLOSÃO EM ÁREA! Especial em L/T criado!"
-                result.specialCreated=="H" || result.specialCreated=="V" -> "RAIO ELEMENTAL! Linha ou coluna especial criada!"
+                result.specialCreated?.endsWith("~B")==true -> "EXPLOSÃO EM ÁREA! Especial em L/T criado!"
+                result.specialCreated?.endsWith("~H")==true || result.specialCreated?.endsWith("~V")==true -> "RAIO ELEMENTAL! Linha ou coluna especial criada!"
                 result.cascades>1 -> "MEGA CASCATA x${result.cascades}! +$gained pontos!"
                 else -> "Combinação mágica! +$gained pontos!"
             }
@@ -168,15 +168,18 @@ fun GemQuestGame() {
                 }
                 Text("Melhor pontuação: $best",color=pale,fontSize=12.sp)
             }
-            "map" -> Column(Modifier.fillMaxSize().statusBarsPadding().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            "map" -> Column(Modifier.fillMaxSize().statusBarsPadding().padding(18.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
                 Header("🗺️ MAPA DE FASES","Fases desbloqueadas: $unlocked")
                 Spacer(Modifier.height(16.dp))
-                for(row in 0..9) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                for(row in 0..33) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     for(col in 1..3) {
-                        val n=row*3+col; val open=n<=unlocked
-                        Box(Modifier.weight(1f).padding(4.dp).height(60.dp).background(if(open)gold else Color(0x884A4E78),RoundedCornerShape(14.dp)).clickable(enabled=open){startLevel(n)},contentAlignment=Alignment.Center) {
-                            Text(if(open)"⭐\n$n" else "🔒",color=if(open)Color(0xFF32145F) else Color.White,fontWeight=FontWeight.Black,textAlign=TextAlign.Center)
-                        }
+                        val n=row*3+col
+                        if(n<=100) {
+                            val open=n<=unlocked
+                            Box(Modifier.weight(1f).padding(4.dp).height(60.dp).background(if(open)gold else Color(0x884A4E78),RoundedCornerShape(14.dp)).clickable(enabled=open){startLevel(n)},contentAlignment=Alignment.Center) {
+                                Text(if(open)"⭐\n$n" else "🔒",color=if(open)Color(0xFF32145F) else Color.White,fontWeight=FontWeight.Black,textAlign=TextAlign.Center)
+                            }
+                        } else Spacer(Modifier.weight(1f).padding(4.dp).height(60.dp))
                     }
                 }
                 Spacer(Modifier.weight(1f)); BigButton("VOLTAR",{screen="home"})

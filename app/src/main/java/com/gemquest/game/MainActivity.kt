@@ -16,6 +16,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -286,7 +288,7 @@ fun GemQuestGame() {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFFF329B),Color(0xFF743BFF),Color(0xFF174BD8),Color(0xFF07152F))))) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF071725),Color(0xFF123A50),Color(0xFF0B2540),Color(0xFF061321))))) {
         when(screen) {
             "home" -> Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
@@ -300,13 +302,13 @@ fun GemQuestGame() {
                 Spacer(Modifier.height(12.dp))
                 Box(
                     Modifier.fillMaxWidth().shadow(18.dp,RoundedCornerShape(30.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF43218C),Color(0xFF8B35C9),Color(0xFFEC4DAD))),RoundedCornerShape(30.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF123D56),Color(0xFF176B70),Color(0xFF344B78))),RoundedCornerShape(30.dp))
                         .padding(vertical=26.dp,horizontal=18.dp),
                     contentAlignment=Alignment.Center
                 ) {
                     Column(horizontalAlignment=Alignment.CenterHorizontally) {
                         Text("💎     🔥     🌿",fontSize=35.sp)
-                        Text("GEM QUEST",color=Color(0xFFFFE58A),fontSize=38.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
+                        Text("GEM QUEST",color=Color(0xFFFFE5A0),fontSize=38.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
                         Text("A LENDA DOS ELEMENTOS",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp)
                         Spacer(Modifier.height(12.dp))
                         Text("Uma aventura mágica começa com uma combinação.",color=Color.White.copy(alpha=.9f),fontSize=12.sp,textAlign=TextAlign.Center)
@@ -332,7 +334,7 @@ fun GemQuestGame() {
                     HomeTile("🏆","TROFÉUS","Seus recordes",Modifier.weight(1f)){screen="rank"}
                 }
                 Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth().background(Color(0xAA171B48),RoundedCornerShape(18.dp)).padding(horizontal=14.dp,vertical=8.dp),
+                Row(Modifier.fillMaxWidth().background(Color(0xAA102B40),RoundedCornerShape(18.dp)).padding(horizontal=14.dp,vertical=8.dp),
                     horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                     Column {
                         Text("ÁUDIO DO JOGO",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Black)
@@ -370,7 +372,7 @@ fun GemQuestGame() {
                         val n=row*3+col
                         if(n<=300) {
                             val open=n<=unlocked
-                            Box(Modifier.weight(1f).padding(4.dp).height(60.dp).background(if(open)gold else Color(0x884A4E78),RoundedCornerShape(14.dp)).clickable(enabled=open){startLevel(n)},contentAlignment=Alignment.Center) {
+                            Box(Modifier.weight(1f).padding(4.dp).height(60.dp).background(if(open) Brush.linearGradient(listOf(Color(0xFFFFE18A),Color(0xFFE5A83B))) else Brush.linearGradient(listOf(Color(0x884A6578),Color(0x88324459))),CircleShape).clickable(enabled=open){startLevel(n)},contentAlignment=Alignment.Center) {
                                 Text(if(open)"${"⭐".repeat(prefs.getInt("stars_$n",0))}\n$n" else "🔒",color=if(open)Color(0xFF32145F) else Color.White,fontWeight=FontWeight.Black,textAlign=TextAlign.Center)
                             }
                         } else Spacer(Modifier.weight(1f).padding(4.dp).height(60.dp))
@@ -417,7 +419,7 @@ fun GemQuestGame() {
                 }
                 Spacer(Modifier.height(8.dp))
                 Box(contentAlignment=Alignment.TopCenter) {
-                    Column(Modifier.fillMaxWidth().shadow(12.dp,RoundedCornerShape(18.dp)).background(Color(0xDD151D43),RoundedCornerShape(18.dp)).padding(5.dp)) {
+                    Column(Modifier.fillMaxWidth().shadow(12.dp,RoundedCornerShape(18.dp)).background(Color(0xDD0B2034),RoundedCornerShape(18.dp)).padding(5.dp)) {
                         board.forEachIndexed { r,row ->
                             Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                                 row.forEachIndexed { c,gem ->
@@ -437,7 +439,7 @@ fun GemQuestGame() {
                                     val scale by animateFloatAsState(if(chosen)1.13f else if(special)1.09f else 1f,
                                         animationSpec=if(reduceMotion) tween(1) else spring(dampingRatio=Spring.DampingRatioMediumBouncy,stiffness=Spring.StiffnessMediumLow),label="gem")
                                     val tileTint by androidx.compose.animation.animateColorAsState(
-                                        if(chosen) Color(0xFFFFFF80) else if(special) Color(0xFF8D55E8) else if(highContrast) Color(0xFF101010) else Color(0xFF293B72),
+                                        if(chosen) Color(0xFFFFE5A0) else if(special) Color(0xFF73568F) else if(highContrast) Color(0xFF101010) else Color(0xFF24465A),
                                         animationSpec=tween(180),label="gemTint"
                                     )
                                     var drag by remember{mutableStateOf(Offset.Zero)}
@@ -477,7 +479,7 @@ fun GemQuestGame() {
                                                 },
                                                 label="gem-change"
                                             ) { face ->
-                                                Text(face,fontSize=if(largeText) if(special)38.sp else 36.sp else if(special)32.sp else 30.sp,fontWeight=FontWeight.Black)
+                                                GemVisual(face, largeText, Modifier.fillMaxSize().padding(4.dp))
                                             }
                                         }
                                 }
@@ -502,9 +504,9 @@ fun GemQuestGame() {
                     OutlinedButton(onClick={screen="home";activePower="";selected=null;save()},modifier=Modifier.weight(1f)){Text("⌂ MENU")}
                     Button(onClick={startLevel(level)},modifier=Modifier.weight(1.3f),colors=ButtonDefaults.buttonColors(containerColor=gold)){Text("↻ RECOMEÇAR",color=Color(0xFF32145F),fontWeight=FontWeight.Black)}
                 }
-                if(popup.contains("CONCLUÍDA") || popup.contains("FIM DOS")) {
+                if(levelFinished) {
                     Spacer(Modifier.height(5.dp))
-                    BigButton("CONTINUAR",{if(score>=targetFor(level))startLevel(unlocked) else startLevel(level)})
+                    BigButton(if(goalIsComplete()) "PRÓXIMA FASE  ➜" else "TENTAR NOVAMENTE",{if(goalIsComplete()) startLevel(unlocked) else startLevel(level)})
                 }
             }
         }
@@ -523,6 +525,76 @@ fun GemQuestGame() {
     }
 }
 
+
+@Composable private fun GemVisual(face: String, largeText: Boolean, modifier: Modifier = Modifier) {
+    if (face.isBlank()) {
+        Spacer(modifier)
+        return
+    }
+    val base = when (face) {
+        "💎" -> Color(0xFF39D8E8)
+        "🔥" -> Color(0xFFFF7948)
+        "💧" -> Color(0xFF438CFF)
+        "🌿" -> Color(0xFF55D69A)
+        "⚡" -> Color(0xFFFFD34E)
+        "🔮" -> Color(0xFFB18BFF)
+        "💥" -> Color(0xFFFF8A50)
+        "🌈" -> Color(0xFFB68BFF)
+        "✨" -> Color(0xFFFFE58A)
+        else -> Color(0xFF8CD8E8)
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(2.dp)) {
+            val w = size.width
+            val h = size.height
+            val gem = Path().apply {
+                moveTo(w * .5f, h * .04f)
+                lineTo(w * .86f, h * .22f)
+                lineTo(w * .96f, h * .48f)
+                lineTo(w * .5f, h * .96f)
+                lineTo(w * .04f, h * .48f)
+                lineTo(w * .14f, h * .22f)
+                close()
+            }
+            drawCircle(base.copy(alpha = .22f), radius = w * .48f)
+            drawPath(gem, Brush.linearGradient(listOf(Color.White.copy(alpha = .92f), base, Color.Black.copy(alpha = .30f))))
+            val facet = Path().apply {
+                moveTo(w * .14f, h * .22f)
+                lineTo(w * .5f, h * .04f)
+                lineTo(w * .86f, h * .22f)
+                lineTo(w * .5f, h * .38f)
+                close()
+            }
+            drawPath(facet, Color.White.copy(alpha = .34f))
+            val leftFacet = Path().apply {
+                moveTo(w * .14f, h * .22f)
+                lineTo(w * .5f, h * .38f)
+                lineTo(w * .5f, h * .96f)
+                lineTo(w * .04f, h * .48f)
+                close()
+            }
+            drawPath(leftFacet, Color.White.copy(alpha = .12f))
+            val rightFacet = Path().apply {
+                moveTo(w * .86f, h * .22f)
+                lineTo(w * .5f, h * .38f)
+                lineTo(w * .5f, h * .96f)
+                lineTo(w * .96f, h * .48f)
+                close()
+            }
+            drawPath(rightFacet, Color.Black.copy(alpha = .10f))
+            drawLine(Color.White.copy(alpha = .78f), Offset(w * .23f, h * .25f), Offset(w * .42f, h * .16f), strokeWidth = w * .055f)
+        }
+        if (face == "⚡" || face == "💥" || face == "🌈" || face == "✨") {
+            Text(
+                text = when (face) { "⚡" -> "ϟ"; "💥" -> "✹"; "🌈" -> "✦"; else -> "✧" },
+                color = Color.White,
+                fontSize = if (largeText) 25.sp else 20.sp,
+                fontWeight = FontWeight.Black
+            )
+        }
+    }
+}
+
 @Composable private fun HomeStat(icon:String,value:String,label:String,modifier:Modifier) {
     Column(modifier.background(Color(0xAA171B48),RoundedCornerShape(17.dp)).padding(vertical=12.dp),
         horizontalAlignment=Alignment.CenterHorizontally) {
@@ -532,7 +604,7 @@ fun GemQuestGame() {
     }
 }
 @Composable private fun HomeTile(icon:String,title:String,subtitle:String,modifier:Modifier,action:()->Unit) {
-    Column(modifier.height(100.dp).background(Brush.linearGradient(listOf(Color(0xDD34336D),Color(0xDD20244E))),RoundedCornerShape(18.dp))
+    Column(modifier.height(100.dp).background(Brush.linearGradient(listOf(Color(0xDD24536A),Color(0xDD122D45))),RoundedCornerShape(18.dp))
         .clickable{action()}.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
         Text(icon,fontSize=23.sp)
         Text(title,color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Black)

@@ -147,6 +147,7 @@ internal object Match3Engine {
         var cascade = 1
         var pending = initial.toMutableSet()
         var specialCreated: String? = null
+        val collected = mutableMapOf<String, Int>()
         while (pending.isNotEmpty() && cascade <= 30) {
             // Preserve a newly-created special at the swap destination.
             if (preserve != null && cascade == 1 && created != null) {

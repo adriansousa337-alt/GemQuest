@@ -602,7 +602,7 @@ fun GemQuestGame() {
 }
 
 
-@Composable @Composable
+@Composable
 private fun GemVisual(
     face: String,
     largeText: Boolean,

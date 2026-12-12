@@ -15,6 +15,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -55,6 +58,7 @@ fun GemQuestGame() {
     var message by remember { mutableStateOf("Combine 3 elementos iguais para liberar magia!") }
     var comboPopup by remember { mutableStateOf("") }
     var showScreen by remember { mutableStateOf(false) }
+    var started by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { showScreen = true }
     LaunchedEffect(comboPopup) {
@@ -73,25 +77,13 @@ fun GemQuestGame() {
         comboPopup = ""
     }
 
-    fun tap(r: Int, c: Int) {
-        if (moves <= 0) return
-        val old = selected
-        if (old == null) {
-            selected = r to c
-            return
-        }
-        if (old == (r to c)) {
-            selected = null
-            return
-        }
-        if (kotlin.math.abs(old.first - r) + kotlin.math.abs(old.second - c) != 1) {
-            selected = r to c
-            return
-        }
+    fun move(fromR: Int, fromC: Int, toR: Int, toC: Int) {
+        if (moves <= 0 || toR !in 0..7 || toC !in 0..7) return
+        if (kotlin.math.abs(fromR - toR) + kotlin.math.abs(fromC - toC) != 1) return
         val swapped = board.map { it.toMutableList() }.toMutableList()
-        val tmp = swapped[r][c]
-        swapped[r][c] = swapped[old.first][old.second]
-        swapped[old.first][old.second] = tmp
+        val tmp = swapped[fromR][fromC]
+        swapped[fromR][fromC] = swapped[toR][toC]
+        swapped[toR][toC] = tmp
         val risingGems = findMatchedGemSymbols(swapped)
         val result = clearMatches(swapped)
         if (result.second > 0) {
@@ -113,11 +105,35 @@ fun GemQuestGame() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
-                listOf(Color(0xFF222D62), Color(0xFF111936), navy)
+                listOf(Color(0xFFFF3D9A), Color(0xFF713BFF), Color(0xFF123BCE), Color(0xFF07152F))
             )
         )
     ) {
-        AnimatedVisibility(visible = showScreen, enter = fadeIn(tween(650)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(650))) {
+        AnimatedVisibility(visible = showScreen && !started, enter = fadeIn(tween(650)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(650))) {
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("✨  💎  🔥", fontSize = 42.sp)
+                Spacer(Modifier.height(20.dp))
+                Text("GEM QUEST", color = Color(0xFFFFE45E), fontSize = 38.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                Text("A LENDA DOS ELEMENTOS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                Spacer(Modifier.height(16.dp))
+                Text("Uma aventura mágica espera por você!", color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(34.dp))
+                Button(
+                    onClick = { started = true; restart() },
+                    modifier = Modifier.fillMaxWidth().height(62.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD83D)),
+                    shape = RoundedCornerShape(22.dp),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 10.dp)
+                ) { Text("▶  JOGAR", color = Color(0xFF32145F), fontSize = 20.sp, fontWeight = FontWeight.Black) }
+                Spacer(Modifier.height(14.dp))
+                Text("DESLIZE AS PEDRAS • COMBINE 3 • GANHE PONTOS", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            }
+        }
+        AnimatedVisibility(visible = showScreen && started, enter = fadeIn(tween(650)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(650))) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -193,8 +209,30 @@ fun GemQuestGame() {
                         row.forEachIndexed { c, gem ->
                             val isSelected = selected == (r to c)
                             val scale by animateFloatAsState(if (isSelected) 1.08f else 1f, label = "gemScale")
+                            var dragOffset by remember { mutableStateOf(Offset.Zero) }
                             Box(
                                 Modifier.weight(1f).aspectRatio(1f).scale(scale)
+                                    .pointerInput(r, c) {
+                                        detectDragGestures(
+                                            onDragEnd = {
+                                                val dx = dragOffset.x
+                                                val dy = dragOffset.y
+                                                if (kotlin.math.abs(dx) > 18f || kotlin.math.abs(dy) > 18f) {
+                                                    if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
+                                                        move(r, c, r, c + if (dx > 0) 1 else -1)
+                                                    } else {
+                                                        move(r, c, r + if (dy > 0) 1 else -1, c)
+                                                    }
+                                                }
+                                                dragOffset = Offset.Zero
+                                            },
+                                            onDragCancel = { dragOffset = Offset.Zero },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                dragOffset += amount
+                                            }
+                                        )
+                                    }
                                     .padding(1.dp)
                                     .shadow(if (isSelected) 8.dp else 1.dp, RoundedCornerShape(10.dp))
                                     .background(
@@ -202,7 +240,7 @@ fun GemQuestGame() {
                                         else Brush.linearGradient(listOf(Color(0xFF34436D), Color(0xFF202B4D))),
                                         RoundedCornerShape(10.dp)
                                     )
-                                    .clickable { tap(r, c) },
+                                    .clickable { selected = r to c },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(gem, fontSize = 23.sp)
@@ -224,7 +262,7 @@ fun GemQuestGame() {
 
             Spacer(Modifier.height(11.dp))
             Text(
-                "TOQUE EM DUAS PEÇAS VIZINHAS PARA TROCAR",
+                "DESLIZE UMA PEDRA PARA CIMA, BAIXO OU PARA OS LADOS",
                 color = muted,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,

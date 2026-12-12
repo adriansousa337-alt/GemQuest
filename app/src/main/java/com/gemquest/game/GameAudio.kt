@@ -24,6 +24,8 @@ internal class GameAudio(context: Context) {
                 .build()
         ).build()
     private val sounds = mutableMapOf<String, Int>()
+    private val loadedSounds = mutableSetOf<Int>()
+    private val queuedPlays = mutableMapOf<Int, Int>()
     private var musicPlayer: MediaPlayer? = null
     private var musicEnabled = true
     private var effectsEnabled = true
@@ -31,6 +33,13 @@ internal class GameAudio(context: Context) {
     private var released = false
 
     init {
+        soundPool.setOnLoadCompleteListener { pool, sampleId, status ->
+            if (status == 0) {
+                loadedSounds.add(sampleId)
+                val queued = queuedPlays.remove(sampleId) ?: 0
+                repeat(queued.coerceAtMost(3)) { pool.play(sampleId, 0.85f, 0.85f, 1, 0, 1f) }
+            }
+        }
         val dir = File(appContext.cacheDir, "gemquest_audio").apply { mkdirs() }
         val effects = mapOf(
             "swap" to listOf(520.0, 660.0),
@@ -67,9 +76,10 @@ internal class GameAudio(context: Context) {
     }
 
     fun play(name: String) {
-        if (!released && foreground && effectsEnabled) {
-            sounds[name]?.let { soundPool.play(it, 0.85f, 0.85f, 1, 0, 1f) }
-        }
+        if (released || !foreground || !effectsEnabled) return
+        val id = sounds[name] ?: return
+        if (id in loadedSounds) soundPool.play(id, 0.85f, 0.85f, 1, 0, 1f)
+        else queuedPlays[id] = ((queuedPlays[id] ?: 0) + 1).coerceAtMost(3)
     }
 
     fun onForeground() {

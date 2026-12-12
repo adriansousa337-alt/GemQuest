@@ -171,7 +171,7 @@ fun GemQuestGame() {
         }
         for (frame in result.animationFrames) {
             board = frame
-            delay(if (reduceMotion) 18 else 78)
+            delay(if (reduceMotion) 10 else 42)
         }
         board = result.board
     }
@@ -302,73 +302,77 @@ fun GemQuestGame() {
         }
         when(screen) {
             "home" -> Column(
-                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                    .verticalScroll(rememberScrollState()).padding(horizontal=20.dp, vertical=16.dp),
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=10.dp),
                 horizontalAlignment=Alignment.CenterHorizontally
             ) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    Text("✦ REINO ELEMENTAL",color=Color(0xFFE7DFFF),fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
-                    Text("⚙",color=Color.White,fontSize=23.sp,modifier=Modifier.clickable { screen="settings" }.padding(8.dp))
+                    Column { Text("SUA AVENTURA MÁGICA",color=Color.White.copy(alpha=.8f),fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp); Text("REINO ELEMENTAL",color=Color(0xFFFFE6A0),fontSize=17.sp,fontWeight=FontWeight.Black) }
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text("🪙 ${coins}",color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Black,modifier=Modifier.background(Color(0xAA172D4D),RoundedCornerShape(16.dp)).padding(10.dp))
+                        Text("⚙",color=Color.White,fontSize=22.sp,modifier=Modifier.clickable { screen="settings" }.padding(7.dp))
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
-                Box(
-                    Modifier.fillMaxWidth().shadow(18.dp,RoundedCornerShape(30.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF123D56),Color(0xFF176B70),Color(0xFF344B78))),RoundedCornerShape(30.dp))
-                        .padding(vertical=26.dp,horizontal=18.dp),
-                    contentAlignment=Alignment.Center
-                ) {
+                Box(Modifier.fillMaxWidth().shadow(16.dp,RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(Color(0xFF54C8D8),Color(0xFF267F9E),Color(0xFF343D87))),RoundedCornerShape(28.dp)).padding(18.dp),contentAlignment=Alignment.Center) {
+                    Canvas(Modifier.matchParentSize()) {
+                        drawCircle(Color.White.copy(alpha=.12f),size.minDimension*.36f,Offset(size.width*.12f,size.height*.12f))
+                        drawCircle(Color(0xFFFFD76B).copy(alpha=.18f),size.minDimension*.27f,Offset(size.width*.90f,size.height*.8f))
+                    }
                     Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            GemVisual("💎", false, Modifier.size(44.dp))
-                            GemVisual("🔥", false, Modifier.size(44.dp))
-                            GemVisual("🌿", false, Modifier.size(44.dp))
+                        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            GemVisual("💎",false,Modifier.size(44.dp)); GemVisual("🔥",false,Modifier.size(44.dp)); GemVisual("🌈",false,Modifier.size(44.dp)); GemVisual("🌿",false,Modifier.size(44.dp))
                         }
-                        Text("GEM QUEST",color=Color(0xFFFFE5A0),fontSize=38.sp,fontWeight=FontWeight.Black,letterSpacing=3.sp)
-                        Text("A LENDA DOS ELEMENTOS",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp)
-                        Spacer(Modifier.height(12.dp))
-                        Text("Uma aventura mágica começa com uma combinação.",color=Color.White.copy(alpha=.9f),fontSize=12.sp,textAlign=TextAlign.Center)
-                        Spacer(Modifier.height(18.dp))
-                        Button(onClick={if(prefs.getBoolean("in_progress",false)){screen="game"}else startLevel(unlocked)},modifier=Modifier.fillMaxWidth().height(58.dp),
-                            shape=RoundedCornerShape(20.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFFFD84D)),
-                            elevation=ButtonDefaults.buttonElevation(defaultElevation=8.dp)) {
-                            Text(if(prefs.getBoolean("in_progress",false)) "▶  RETOMAR A AVENTURA" else "▶  COMEÇAR A AVENTURA",color=Color(0xFF35115F),fontSize=16.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
+                        Text("GEM QUEST",color=Color(0xFFFFF0B8),fontSize=34.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
+                        Text("A LENDA DOS ELEMENTOS",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=2.sp)
+                        Spacer(Modifier.height(7.dp))
+                        Text("Combine pedras, faça combos e conquiste tesouros!",color=Color.White,fontSize=12.sp,textAlign=TextAlign.Center)
+                        Spacer(Modifier.height(15.dp))
+                        Button(onClick={if(prefs.getBoolean("in_progress",false)){screen="game"}else startLevel(unlocked)},
+                            modifier=Modifier.fillMaxWidth().height(60.dp),shape=RoundedCornerShape(22.dp),
+                            colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFFFD34E)),
+                            elevation=ButtonDefaults.buttonElevation(defaultElevation=7.dp)) {
+                            Text(if(prefs.getBoolean("in_progress",false)) "▶  CONTINUAR JOGANDO" else "▶  JOGAR AGORA",color=Color(0xFF49306B),fontSize=17.sp,fontWeight=FontWeight.Black)
                         }
-                        Text("FASE $unlocked  •  TOQUE PARA JOGAR",color=Color.White.copy(alpha=.9f),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                        Text("FASE ${unlocked}  •  ${chapterName(unlocked).uppercase(Locale.ROOT)}",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Black)
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    HomeStat("🪙","$coins","MOEDAS",Modifier.weight(1f))
-                    HomeStat("❤️","$lives","VIDAS",Modifier.weight(1f))
-                    HomeStat("🏆","$best","RECORDE",Modifier.weight(1f))
+                Spacer(Modifier.height(13.dp))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    HomeStat("❤️","${lives}","VIDAS",Modifier.weight(1f)); HomeStat("🏆","${best}","RECORDE",Modifier.weight(1f)); HomeStat("⭐","${(1..unlocked.coerceAtMost(300)).sumOf { prefs.getInt("stars_$"+"it",0) }}","ESTRELAS",Modifier.weight(1f))
                 }
-                Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    HomeTile("🗺️","MAPA","Explore as fases",Modifier.weight(1f)){screen="map"}
-                    HomeTile("🎁","DIÁRIO","Ganhe moedas",Modifier.weight(1f)){screen="daily"}
-                    HomeTile("🏆","TROFÉUS","Seus recordes",Modifier.weight(1f)){screen="rank"}
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    Text("SUA AVENTURA",color=Color(0xFFFFE5A0),fontSize=14.sp,fontWeight=FontWeight.Black)
+                    Text("FASE ${unlocked} / 300",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
                 }
-                Spacer(Modifier.height(9.dp))
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    HomeTile("🛍️","LOJA MÁGICA","Compre poderes",Modifier.weight(1f)){screen="shop"}
-                    HomeTile("📖","CAPÍTULOS","10 mundos mágicos",Modifier.weight(1f)){screen="map"}
-                }
-                Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth().background(Color(0xAA102B40),RoundedCornerShape(18.dp)).padding(horizontal=14.dp,vertical=8.dp),
-                    horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    Column {
-                        Text("ÁUDIO DO JOGO",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Black)
-                        Text("Personalize sua experiência",color=pale,fontSize=10.sp)
+                Spacer(Modifier.height(7.dp))
+                Column(Modifier.fillMaxWidth().background(Color(0xAA172D4D),RoundedCornerShape(17.dp)).padding(13.dp)) {
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                        Text(chapterName(unlocked),color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Black)
+                        Text("CAPÍTULO ${((unlocked-1)/20)+1}",color=Color(0xFFFFDF79),fontSize=10.sp,fontWeight=FontWeight.Black)
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(9.dp).background(Color(0xFF0C1D3B),CircleShape)) {
+                        Box(Modifier.fillMaxWidth((unlocked%20).let { if(it==0) 1f else it/20f }).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFF65E0C0),Color(0xFFFFD45A))),CircleShape))
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Text("Novos mundos e recompensas esperam por você.",color=Color.White.copy(alpha=.82f),fontSize=10.sp)
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    HomeTile("🗺️","MAPA","300 fases",Modifier.weight(1f)){screen="map"}
+                    HomeTile("🎁","BÔNUS","Diário",Modifier.weight(1f)){screen="daily"}
+                    HomeTile("🛍️","PODERES","Loja",Modifier.weight(1f)){screen="shop"}
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth().background(Color(0xAA172D4D),RoundedCornerShape(16.dp)).padding(horizontal=12.dp,vertical=7.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                    Text("MÚSICA ♫",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Black)
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text("♫",color=gold,fontSize=16.sp)
                         Switch(checked=musicOn,onCheckedChange={musicOn=it;audio.setMusicEnabled(it);save()})
-                        Text("♪",color=gold,fontSize=16.sp)
+                        Text("EFEITOS",color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold)
                         Switch(checked=effectsOn,onCheckedChange={effectsOn=it;audio.setEffectsEnabled(it);save()})
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                Text("NOVAS FASES • PODERES • COMBINAÇÕES MÁGICAS",color=Color.White.copy(alpha=.75f),fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
             }
             "settings" -> Column(Modifier.fillMaxSize().statusBarsPadding().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                 Header("⚙ CONFIGURAÇÕES","Ajuste o jogo ao seu estilo")
@@ -432,155 +436,99 @@ fun GemQuestGame() {
                 Text("Fase desbloqueada: $unlocked",color=Color.White)
                 Spacer(Modifier.height(20.dp)); BigButton("VOLTAR",{screen="home"})
             }
-            "game" -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            "game" -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=9.dp,vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    Column { Text("GEM QUEST",color=gold,fontSize=24.sp,fontWeight=FontWeight.Black);Text("FASE $level  •  ${chapterName(level)}",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold) }
-                    Text("🪙 $coins   ❤️ $lives",color=Color.White,fontWeight=FontWeight.Bold)
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Stat("PONTOS",score.toString(),Modifier.weight(1f));Stat("META",when { level%10==0 -> score.toString()+"/"+targetFor(level); level%5==0 -> "$collected/${collectGoal(level)} ${collectGemForLevel(level)}"; level%7==0 -> "$comboCount/2 🔥"; level%9==0 -> "$specialCount/1 ✨"; else -> score.toString()+"/"+targetFor(level) },Modifier.weight(1f));Stat("JOGADAS",moves.toString(),Modifier.weight(1f))
-                }
-                if(level%10==0) {
-                    Spacer(Modifier.height(8.dp))
-                    Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF652D53),Color(0xFF2C275E))),RoundedCornerShape(15.dp)).padding(10.dp)) {
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                            Text("🐉 GUARDIÃO DO CAPÍTULO",color=Color(0xFFFFDFA0),fontSize=11.sp,fontWeight=FontWeight.Black)
-                            Text("${(100-(score*100/targetFor(level)).coerceIn(0,100))}% VIDA",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
-                        }
-                        Spacer(Modifier.height(5.dp))
-                        Box(Modifier.fillMaxWidth().height(9.dp).background(Color(0xFF271D40),CircleShape)) {
-                            Box(Modifier.fillMaxWidth((1f-score.toFloat()/targetFor(level)).coerceIn(0f,1f)).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFFFF795B),Color(0xFFFFD05B))),CircleShape))
-                        }
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text("‹",color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Black,modifier=Modifier.clickable { screen="home";activePower="";selected=null;save() }.padding(horizontal=8.dp))
+                        Column { Text("FASE ${level}",color=Color(0xFFFFE69B),fontSize=17.sp,fontWeight=FontWeight.Black); Text(chapterName(level),color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold) }
                     }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(message,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center) {
-                    Text("💡 DICA",color=gold,fontWeight=FontWeight.Black,modifier=Modifier.background(Color(0xAA20234F),RoundedCornerShape(14.dp)).clickable {
-                        hintPair=Match3Engine.findHint(board)
-                        if(hintPair!=null){popup="DICA: mova a pedra destacada";Unit}
-                        else {board=Match3Engine.shuffle();popup="Tabuleiro reorganizado"}
-                        scope.launch { delay(2200); hintPair=null }
-                    }.padding(horizontal=18.dp,vertical=8.dp))
-                }
-                Spacer(Modifier.height(8.dp))
-                Box(contentAlignment=Alignment.TopCenter) {
-                    Column(Modifier.fillMaxWidth().shadow(12.dp,RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xEE172D55),Color(0xEE30265E),Color(0xEE153B59))),RoundedCornerShape(18.dp)).padding(5.dp)) {
-                        board.forEachIndexed { r,row ->
-                            Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                                row.forEachIndexed { c,gem ->
-                                    val chosen=selected==(r to c) || hintPair?.first==(r to c) || hintPair?.second==(r to c)
-                                    val special=gem.contains("~") || gem=="🌈"
-                                    val dropOffset = remember { androidx.compose.animation.core.Animatable(0f) }
-                                    var tileInitialized by remember { mutableStateOf(false) }
-                                    LaunchedEffect(gem) {
-                                        if (tileInitialized && gem.isNotEmpty() && gem != "✨") {
-                                            dropOffset.snapTo(-30f)
-                                            dropOffset.animateTo(0f, animationSpec=tween(if(reduceMotion) 1 else 210))
-                                        } else {
-                                            dropOffset.snapTo(0f)
-                                            tileInitialized=true
-                                        }
-                                    }
-                                    val scale by animateFloatAsState(if(chosen)1.13f else if(special)1.09f else 1f,
-                                        animationSpec=if(reduceMotion) tween(1) else spring(dampingRatio=Spring.DampingRatioMediumBouncy,stiffness=Spring.StiffnessMediumLow),label="gem")
-                                    val tileTint by androidx.compose.animation.animateColorAsState(
-                                        if(chosen) Color(0xFFFFE5A0) else if(special) Color(0xFF73568F) else if(highContrast) Color(0xFF101010) else Color(0xFF24465A),
-                                        animationSpec=tween(180),label="gemTint"
-                                    )
-                                    var drag by remember{mutableStateOf(Offset.Zero)}
-                                    Box(Modifier.weight(1f).aspectRatio(1f).scale(scale)
-                                        .graphicsLayer {
-                                            translationX=drag.x; translationY=drag.y + dropOffset.value
-                                            val moving=if(drag!=Offset.Zero) 1.12f else 1f
-                                            scaleX=moving; scaleY=moving
-                                        }
-                                        .pointerInput(r,c) {
-                                            detectDragGestures(onDragEnd={
-                                                val dx=drag.x;val dy=drag.y
-                                                if(abs(dx)>size.width/3 || abs(dy)>size.height/3) {
-                                                    if(abs(dx)>abs(dy))makeMove(r,c,r,c+if(dx>0)1 else -1)
-                                                    else makeMove(r,c,r+if(dy>0)1 else -1,c)
-                                                }
-                                                drag=Offset.Zero
-                                            },onDragCancel={drag=Offset.Zero},onDrag={change,amount->change.consume();drag+=amount})
-                                        }
-                                        .animateContentSize()
-                                        .shadow(if(chosen || special) 8.dp else 2.dp,RoundedCornerShape(10.dp))
-                                        .background(Brush.linearGradient(listOf(tileTint.copy(alpha=.98f),tileTint.copy(alpha=.66f))),RoundedCornerShape(10.dp))
-                                        .clickable{
-                                            if(isResolving || invalidSwapInProgress) Unit
-                                            else if(activePower=="hammer") useHammerAt(r,c)
-                                            else {
-                                                val from=selected
-                                                if(from!=null && (abs(from.first-r)+abs(from.second-c)==1)) makeMove(from.first,from.second,r,c)
-                                                else { selected=r to c; Unit }
-                                            }
-                                        },contentAlignment=Alignment.Center) {
-                                            AnimatedContent(
-                                                targetState=gem,
-                                                transitionSpec={
-                                                    (androidx.compose.animation.fadeIn(tween(150)) + scaleIn(initialScale=.72f))
-                                                        .togetherWith(fadeOut(tween(100)) + scaleOut(targetScale=.78f))
-                                                },
-                                                label="gem-change"
-                                            ) { face ->
-                                                GemVisual(Match3Engine.display(face), largeText, Modifier.fillMaxSize().padding(3.dp), face.contains("~") || face == "🌈", originalTile = face)
-                                            }
-                                        }
-                                }
-                            }
-                            if(r<7)Spacer(Modifier.height(3.dp))
-                        }
-                    }
-                    if(popup.isNotEmpty()) {
-                        Text(popup,color=Color(0xFFFFF3A6),fontSize=14.sp,fontWeight=FontWeight.Black,textAlign=TextAlign.Center,modifier=Modifier.padding(5.dp).background(Color(0xEE25285C),RoundedCornerShape(16.dp)).padding(10.dp))
-                    }
-                }
-                Spacer(Modifier.height(7.dp))
-                Text("DESLIZE OU TOQUE EM DUAS PEDRAS VIZINHAS  •  ERROS NÃO GASTAM JOGADAS",color=pale,fontSize=9.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
-                Spacer(Modifier.height(7.dp))
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Power("🔨","MARTELO",hammer,Modifier.weight(1f)){usePower("hammer")}
-                    Power("🔀","MISTURAR",shuffle,Modifier.weight(1f)){usePower("shuffle")}
-                    Power("🌈","ARCO-ÍRIS",rainbow,Modifier.weight(1f)){usePower("rainbow")}
+                    Text("🪙 ${coins}   ❤️ ${lives}",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Black,modifier=Modifier.background(Color(0xAA172D4D),RoundedCornerShape(16.dp)).padding(9.dp))
                 }
                 Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick={screen="home";activePower="";selected=null;save()},modifier=Modifier.weight(1f)){Text("⌂ MENU")}
-                    Button(onClick={startLevel(level)},modifier=Modifier.weight(1.3f),colors=ButtonDefaults.buttonColors(containerColor=gold)){Text("↻ RECOMEÇAR",color=Color(0xFF32145F),fontWeight=FontWeight.Black)}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Stat("⭐ PONTOS",score.toString(),Modifier.weight(1f))
+                    Stat("🎯 META",when { level%10==0 -> "${score}/${targetFor(level)}"; level%5==0 -> "${collected}/${collectGoal(level)}"; level%7==0 -> "${comboCount}/2"; level%9==0 -> "${specialCount}/1"; else -> "${score}/${targetFor(level)}" },Modifier.weight(1.15f))
+                    Stat("👣 JOGADAS",moves.toString(),Modifier.weight(1f))
+                }
+                Box(Modifier.fillMaxWidth().height(30.dp),contentAlignment=Alignment.Center) {
+                    AnimatedContent(targetState=message,transitionSpec={(fadeIn(tween(120))+scaleIn(initialScale=.95f)).togetherWith(fadeOut(tween(80)))},label="game-message") {
+                        Text(it,color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,maxLines=1)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                    Text("COMBINE 3 OU MAIS PEDRAS",color=Color(0xFFFFE5A0),fontSize=10.sp,fontWeight=FontWeight.Black)
+                    Text("💡 DICA",color=Color(0xFF291C50),fontSize=10.sp,fontWeight=FontWeight.Black,modifier=Modifier.background(Color(0xFFFFD85D),RoundedCornerShape(13.dp)).clickable {
+                        hintPair=Match3Engine.findHint(board)
+                        if(hintPair!=null)popup="OLHE AS PEDRAS ILUMINADAS!" else {board=Match3Engine.shuffle();popup="NOVAS POSSIBILIDADES!"}
+                        scope.launch { delay(1900);hintPair=null }
+                    }.padding(horizontal=12.dp,vertical=6.dp))
+                }
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.fillMaxWidth().weight(1f,fill=true),contentAlignment=Alignment.Center) {
+                    Column(Modifier.fillMaxWidth().shadow(14.dp,RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF244C78),Color(0xFF433A83),Color(0xFF174E69))),RoundedCornerShape(18.dp)).padding(4.dp)) {
+                        board.forEachIndexed { r,row ->
+                            Row(horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+                                row.forEachIndexed { c,gem ->
+                                    val chosen=selected==(r to c)||hintPair?.first==(r to c)||hintPair?.second==(r to c)
+                                    val special=gem.contains("~")||gem=="🌈"
+                                    val dropOffset=remember { androidx.compose.animation.core.Animatable(0f) }
+                                    var tileInitialized by remember { mutableStateOf(false) }
+                                    LaunchedEffect(gem) {
+                                        if(tileInitialized&&gem.isNotEmpty()&&gem!="✨"){dropOffset.snapTo(-22f);dropOffset.animateTo(0f,animationSpec=tween(if(reduceMotion)1 else 155))}
+                                        else{dropOffset.snapTo(0f);tileInitialized=true}
+                                    }
+                                    val scale by animateFloatAsState(if(chosen)1.13f else if(special)1.08f else 1f,animationSpec=if(reduceMotion)tween(1) else spring(dampingRatio=Spring.DampingRatioLowBouncy,stiffness=Spring.StiffnessMedium),label="gem-scale")
+                                    val tileTint by androidx.compose.animation.animateColorAsState(if(chosen)Color(0xFFFFE6A0) else if(special)Color(0xFF765A9C) else if(highContrast)Color(0xFF101010) else Color(0xFF1C4260),animationSpec=tween(130),label="gem-tint")
+                                    var drag by remember{mutableStateOf(Offset.Zero)}
+                                    Box(Modifier.weight(1f).aspectRatio(1f).scale(scale).graphicsLayer {
+                                        translationX=drag.x;translationY=drag.y+dropOffset.value
+                                        val moving=if(drag!=Offset.Zero)1.10f else 1f;scaleX=moving;scaleY=moving
+                                    }.pointerInput(r,c) {
+                                        detectDragGestures(onDragEnd={
+                                            val dx=drag.x;val dy=drag.y
+                                            if(abs(dx)>size.width/3||abs(dy)>size.height/3){if(abs(dx)>abs(dy))makeMove(r,c,r,c+if(dx>0)1 else -1) else makeMove(r,c,r+if(dy>0)1 else -1,c)}
+                                            drag=Offset.Zero
+                                        },onDragCancel={drag=Offset.Zero},onDrag={change,amount->change.consume();drag+=amount})
+                                    }.shadow(if(chosen||special)7.dp else 1.dp,RoundedCornerShape(9.dp))
+                                        .background(Brush.linearGradient(listOf(tileTint.copy(alpha=.98f),tileTint.copy(alpha=.62f))),RoundedCornerShape(9.dp))
+                                        .clickable {
+                                            if(isResolving||invalidSwapInProgress)Unit
+                                            else if(activePower=="hammer")useHammerAt(r,c)
+                                            else {val from=selected;if(from!=null&&abs(from.first-r)+abs(from.second-c)==1)makeMove(from.first,from.second,r,c) else selected=r to c}
+                                        },contentAlignment=Alignment.Center) {
+                                        AnimatedContent(targetState=gem,transitionSpec={(fadeIn(tween(110))+scaleIn(initialScale=.62f)).togetherWith(fadeOut(tween(75))+scaleOut(targetScale=.72f))},label="gem-change") { face ->
+                                            GemVisual(Match3Engine.display(face),largeText,Modifier.fillMaxSize().padding(2.dp),face.contains("~")||face=="🌈",originalTile=face)
+                                        }
+                                    }
+                                }
+                            }
+                            if(r<7)Spacer(Modifier.height(2.dp))
+                        }
+                    }
+                    if(popup.isNotEmpty()) AnimatedContent(targetState=popup,transitionSpec={(fadeIn(tween(100))+scaleIn(initialScale=.65f)).togetherWith(fadeOut(tween(100)))},label="reward-popup") { reward ->
+                        Text(reward,color=Color(0xFFFFF5C4),fontSize=16.sp,fontWeight=FontWeight.Black,textAlign=TextAlign.Center,modifier=Modifier.shadow(10.dp,RoundedCornerShape(22.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFEA8C38),Color(0xFFB83E78),Color(0xFF5B43A5))),RoundedCornerShape(22.dp)).padding(horizontal=17.dp,vertical=12.dp))
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Power("🔨","MARTELO",hammer,Modifier.weight(1f)){usePower("hammer")}
+                    Power("🔀","MISTURAR",shuffle,Modifier.weight(1f)){usePower("shuffle")}
+                    Power("🌈","ORBE",rainbow,Modifier.weight(1f)){usePower("rainbow")}
+                }
+                Spacer(Modifier.height(5.dp))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                    Text(if(activePower.isNotEmpty())"PODER: ${activePower.uppercase(Locale.ROOT)}" else "DESLIZE PARA COMBINAR",color=Color.White.copy(alpha=.72f),fontSize=9.sp,fontWeight=FontWeight.Bold)
+                    Text("Ⅱ  PAUSAR",color=Color(0xFF291C50),fontSize=9.sp,fontWeight=FontWeight.Black,modifier=Modifier.background(Color(0xFFFFD85D),RoundedCornerShape(12.dp)).clickable { screen="home";activePower="";selected=null;save() }.padding(horizontal=11.dp,vertical=6.dp))
                 }
                 if(levelFinished) {
-                    Spacer(Modifier.height(8.dp))
-                    AnimatedVisibility(
-                        visible = levelFinished,
-                        enter = fadeIn(tween(220)) + scaleIn(initialScale = .92f)
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth()
-                                .background(
-                                    Brush.linearGradient(listOf(Color(0xFF1B5262), Color(0xFF172D4A))),
-                                    RoundedCornerShape(20.dp)
-                                ).padding(14.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                if(goalIsComplete()) "✦ FASE CONCLUÍDA ✦" else "FIM DAS JOGADAS",
-                                color = gold, fontSize = 19.sp, fontWeight = FontWeight.Black
-                            )
-                            if(goalIsComplete()) {
-                                Text("⭐  ⭐  ⭐", color = gold, fontSize = 23.sp)
-                                Text("Você desbloqueou a fase ${unlocked}!", color = Color.White, fontSize = 12.sp)
-                            } else {
-                                Text("Sua aventura continua. Tente outra estratégia!", color = pale, fontSize = 12.sp)
-                            }
-                            Text("PONTUAÇÃO  $score   •   MOEDAS  $coins", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(8.dp))
-                            BigButton(
-                                if(goalIsComplete()) "PRÓXIMA FASE  ➜" else "TENTAR NOVAMENTE",
-                                { if(goalIsComplete()) startLevel(unlocked) else startLevel(level) }
-                            )
+                    Spacer(Modifier.height(7.dp))
+                    AnimatedVisibility(visible=levelFinished,enter=fadeIn(tween(180))+scaleIn(initialScale=.90f)) {
+                        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF1D6C70),Color(0xFF333D83))),RoundedCornerShape(18.dp)).padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                            Text(if(goalIsComplete())"🎉 VITÓRIA! 🎉" else "FIM DAS JOGADAS",color=Color(0xFFFFE28B),fontSize=20.sp,fontWeight=FontWeight.Black)
+                            if(goalIsComplete())Text("⭐ ⭐ ⭐   RECOMPENSA DESBLOQUEADA!",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Black) else Text("Tente novamente!",color=Color.White,fontSize=11.sp)
+                            Text("PONTOS ${score}  •  MOEDAS ${coins}",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                            Spacer(Modifier.height(7.dp))
+                            BigButton(if(goalIsComplete())"PRÓXIMA FASE  ➜" else "TENTAR NOVAMENTE",{if(goalIsComplete())startLevel(unlocked) else startLevel(level)})
                         }
                     }
                 }

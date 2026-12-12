@@ -423,6 +423,17 @@ fun GemQuestGame() {
                                 row.forEachIndexed { c,gem ->
                                     val chosen=selected==(r to c) || hintPair?.first==(r to c) || hintPair?.second==(r to c)
                                     val special=gem.contains("~") || gem=="🌈"
+                                    val dropOffset = remember { androidx.compose.animation.core.Animatable(0f) }
+                                    var tileInitialized by remember { mutableStateOf(false) }
+                                    LaunchedEffect(gem) {
+                                        if (tileInitialized && gem.isNotEmpty() && gem != "✨") {
+                                            dropOffset.snapTo(-30f)
+                                            dropOffset.animateTo(0f, animationSpec=tween(if(reduceMotion) 1 else 210))
+                                        } else {
+                                            dropOffset.snapTo(0f)
+                                            tileInitialized=true
+                                        }
+                                    }
                                     val scale by animateFloatAsState(if(chosen)1.13f else if(special)1.09f else 1f,
                                         animationSpec=if(reduceMotion) tween(1) else spring(dampingRatio=Spring.DampingRatioMediumBouncy,stiffness=Spring.StiffnessMediumLow),label="gem")
                                     val tileTint by androidx.compose.animation.animateColorAsState(
@@ -432,7 +443,7 @@ fun GemQuestGame() {
                                     var drag by remember{mutableStateOf(Offset.Zero)}
                                     Box(Modifier.weight(1f).aspectRatio(1f).scale(scale)
                                         .graphicsLayer {
-                                            translationX=drag.x; translationY=drag.y
+                                            translationX=drag.x; translationY=drag.y + dropOffset.value
                                             val moving=if(drag!=Offset.Zero) 1.12f else 1f
                                             scaleX=moving; scaleY=moving
                                         }

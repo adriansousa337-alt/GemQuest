@@ -16,7 +16,7 @@ import kotlin.math.sin
 internal class GameAudio(context: Context) {
     private val appContext = context.applicationContext
     private val soundPool = SoundPool.Builder()
-        .setMaxStreams(8)
+        .setMaxStreams(4)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
@@ -38,27 +38,27 @@ internal class GameAudio(context: Context) {
             if (status == 0) {
                 loadedSounds.add(sampleId)
                 val queued = queuedPlays.remove(sampleId) ?: 0
-                if (queued > 0) pool.play(sampleId, 0.22f, 0.22f, 1, 0, 1f)
+                if (queued > 0) pool.play(sampleId, 0.16f, 0.16f, 1, 0, 1f)
             }
         }
         val dir = File(appContext.cacheDir, "gemquest_audio").apply { mkdirs() }
         val effects = mapOf(
-            "select" to listOf(740.0),
-            "swap" to listOf(440.0, 587.0),
-            "match" to listOf(523.0, 659.0, 784.0),
-            "cascade" to listOf(587.0, 698.0, 880.0, 1046.0, 1174.0),
-            "special" to listOf(392.0, 523.0, 659.0, 784.0, 1046.0),
-            "win" to listOf(523.0, 659.0, 784.0, 1046.0, 1318.0),
-            "lose" to listOf(440.0, 370.0, 294.0)
+            "select" to listOf(659.25),
+            "swap" to listOf(392.0, 523.25),
+            "match" to listOf(523.25, 659.25, 783.99),
+            "cascade" to listOf(523.25, 659.25, 783.99, 987.77, 1174.66),
+            "special" to listOf(392.0, 523.25, 659.25, 783.99, 987.77, 1174.66),
+            "win" to listOf(523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51),
+            "lose" to listOf(392.0, 349.23, 293.66)
         )
         effects.forEach { (name, notes) ->
-            val file = File(dir, "${name}_soft_v2.wav")
-            if (!file.exists()) writeTone(file, notes, 0.085)
+            val file = File(dir, "${name}_soft_v3.wav")
+            if (!file.exists()) writeTone(file, notes, 0.072)
             sounds[name] = soundPool.load(file.absolutePath, 1)
         }
         val scenes = listOf("menu", "game", "victory")
         scenes.forEachIndexed { index, scene ->
-            val track = File(dir, "gemquest_" + scene + "_calm_v2.wav")
+            val track = File(dir, "gemquest_" + scene + "_calm_v3.wav")
             if (!track.exists()) writeMusic(track, index)
         }
         loadSceneMusic(dir, musicScene)
@@ -79,7 +79,7 @@ internal class GameAudio(context: Context) {
             musicPlayer = MediaPlayer().apply {
                 setDataSource(track.absolutePath)
                 isLooping = true
-                setVolume(0.075f, 0.075f)
+                setVolume(0.085f, 0.085f)
                 prepare()
             }
         }
@@ -98,7 +98,7 @@ internal class GameAudio(context: Context) {
     fun play(name: String) {
         if (released || !foreground || !effectsEnabled) return
         val id = sounds[name] ?: return
-        if (id in loadedSounds) soundPool.play(id, 0.22f, 0.22f, 1, 0, 1f)
+        if (id in loadedSounds) soundPool.play(id, 0.16f, 0.16f, 1, 0, 1f)
         else queuedPlays[id] = 1
     }
 
@@ -140,8 +140,9 @@ internal class GameAudio(context: Context) {
                 val fade = minOf(1.0, i / (rate * 0.012).toDouble(), (count - i) / (rate * 0.025).toDouble())
                 val vibrato = 1.0 + 0.004 * sin(2.0 * PI * 5.0 * t)
                 val fundamental = sin(2.0 * PI * frequency * vibrato * t)
-                val overtone = sin(2.0 * PI * frequency * 2.0 * t) * 0.22
-                samples.add(((fundamental + overtone) * fade * 2800.0).toInt().toShort())
+                val overtone = sin(2.0 * PI * frequency * 2.0 * t) * 0.16
+                val shimmer = sin(2.0 * PI * frequency * 3.0 * t) * 0.055
+                samples.add(((fundamental + overtone + shimmer) * fade * 2500.0).toInt().toShort())
             }
             if (index != notes.lastIndex) repeat((rate * 0.012).toInt()) { samples.add(0) }
         }

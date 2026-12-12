@@ -3,7 +3,14 @@ package com.gemquest.game
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -45,6 +53,16 @@ fun GemQuestGame() {
     var moves by remember { mutableIntStateOf(25) }
     var level by remember { mutableIntStateOf(1) }
     var message by remember { mutableStateOf("Combine 3 elementos iguais para liberar magia!") }
+    var comboPopup by remember { mutableStateOf("") }
+    var showScreen by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { showScreen = true }
+    LaunchedEffect(comboPopup) {
+        if (comboPopup.isNotEmpty()) {
+            delay(1050)
+            comboPopup = ""
+        }
+    }
 
     fun restart() {
         board = newBoard()
@@ -241,11 +259,24 @@ private fun StatCard(label: String, value: String, symbol: String, modifier: Mod
             Text(label, color = muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
         }
         Spacer(Modifier.height(3.dp))
-        Text(value, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        val animatedValue by animateIntAsState(value.toIntOrNull() ?: 0, animationSpec = tween(420), label = "statValue")
+        androidx.compose.animation.AnimatedContent(targetState = value, label = "statText") { shown ->
+            Text(shown, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        }
     }
 }
 
 private fun newBoard(): List<List<String>> = List(8) { List(8) { gems.random() } }
+
+private fun findMatchedGemSymbols(input: MutableList<MutableList<String>>): List<String> {
+    val found = linkedSetOf<String>()
+    for (r in 0..7) for (c in 0..7) {
+        val gem = input[r][c]
+        if (c <= 5 && input[r][c + 1] == gem && input[r][c + 2] == gem) found.add(gem)
+        if (r <= 5 && input[r + 1][c] == gem && input[r + 2][c] == gem) found.add(gem)
+    }
+    return found.toList()
+}
 
 private fun clearMatches(input: MutableList<MutableList<String>>): Pair<List<List<String>>, Int> {
     val b = input.map { it.toMutableList() }.toMutableList()

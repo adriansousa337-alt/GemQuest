@@ -2,9 +2,12 @@ package com.gemquest.game
 
 import android.os.Bundle
 import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -51,6 +54,8 @@ class MainActivity : ComponentActivity() {
 fun GemQuestGame() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("gemquest_save", Context.MODE_PRIVATE) }
+    val soundPlayer = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 70) }
+    DisposableEffect(Unit) { onDispose { soundPlayer.release() } }
     var screen by remember { mutableStateOf("home") }
     var board by remember { mutableStateOf(newBoard()) }
     var score by remember { mutableIntStateOf(0) }
@@ -99,6 +104,7 @@ fun GemQuestGame() {
         val result=Match3Engine.swap(board,fr,fc,tr,tc)
         if(result.valid && result.points>0) {
             board=result.board
+            if(soundOn) soundPlayer.startTone(if(result.cascades>1) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_ACK, 110)
             val gained=result.points
             score+=gained; coins+=maxOf(1,result.removed/2); moves--
             message=when {
@@ -118,7 +124,9 @@ fun GemQuestGame() {
     fun useHammerAt(r:Int,c:Int) {
         if(activePower!="hammer" || hammer<=0 || moves<=0) return
         val result=Match3Engine.useHammer(board,r,c)
-        board=result.board; score+=result.points; coins+=maxOf(1,result.removed/3)
+        board=result.board
+        if(soundOn) soundPlayer.startTone(ToneGenerator.TONE_PROP_NACK, 130)
+        score+=result.points; coins+=maxOf(1,result.removed/3)
         hammer--; moves--; activePower=""; selected=null
         message="Martelo mágico! Área destruída: +${result.points} pontos!"
         popup="🔨 +${result.points} PONTOS!"
@@ -134,6 +142,7 @@ fun GemQuestGame() {
             "rainbow" -> if(rainbow>0) {
                 val result=Match3Engine.useRainbow(board)
                 rainbow--; board=result.board; score+=result.points; coins+=maxOf(1,result.removed/3); moves--
+                if(soundOn) soundPlayer.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
                 activePower=""; message="BOMBA ARCO-ÍRIS! Todas as pedras da cor dominante foram removidas."
                 popup="🌈 +${result.points} PONTOS!"
                 if(score>best) best=score
@@ -220,7 +229,11 @@ fun GemQuestGame() {
                             Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                                 row.forEachIndexed { c,gem ->
                                     val chosen=selected==(r to c)
-                                    val scale by animateFloatAsState(if(chosen)1.08f else 1f,label="gem")
+                                    val scale by animateFloatAsState(if(chosen)1.10f else if(gem.contains("~") || gem=="🌈")1.05f else 1f,label="gem")
+                                    val tileTint by androidx.compose.animation.animateColorAsState(
+                                        if(chosen) gold else if(gem.contains("~") || gem=="🌈") Color(0xFF9A6BFF) else Color(0xFF34436D),
+                                        label="gemTint"
+                                    )
                                     var drag by remember{mutableStateOf(Offset.Zero)}
                                     Box(Modifier.weight(1f).aspectRatio(1f).scale(scale)
                                         .pointerInput(r,c) {
@@ -233,7 +246,7 @@ fun GemQuestGame() {
                                                 drag=Offset.Zero
                                             },onDragCancel={drag=Offset.Zero},onDrag={change,amount->change.consume();drag+=amount})
                                         }
-                                        .background(if(chosen)gold else Color(0xFF34436D),RoundedCornerShape(9.dp))
+                                        .animateContentSize().background(tileTint,RoundedCornerShape(9.dp))
                                         .clickable{ if(activePower=="hammer") useHammerAt(r,c) else selected=r to c },contentAlignment=Alignment.Center) { Text(Match3Engine.display(gem),fontSize=22.sp) }
                                 }
                             }

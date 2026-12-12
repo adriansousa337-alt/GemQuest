@@ -94,6 +94,20 @@ internal object Match3Engine {
 
     fun shuffle(): List<List<String>> = newBoard()
 
+    fun findHint(input: List<List<String>>): Pair<Pair<Int, Int>, Pair<Int, Int>>? {
+        for (r in 0 until SIZE) for (c in 0 until SIZE) {
+            val candidates = listOf(Pair(r, c + 1), Pair(r + 1, c))
+            for (next in candidates) {
+                val nr = next.first; val nc = next.second
+                if (nr !in 0 until SIZE || nc !in 0 until SIZE) continue
+                val copy = input.map { it.toMutableList() }.toMutableList()
+                val temp = copy[r][c]; copy[r][c] = copy[nr][nc]; copy[nr][nc] = temp
+                if (findRuns(copy).cells.isNotEmpty() || special(input[r][c]).isNotEmpty() || special(input[nr][nc]).isNotEmpty() || input[r][c] == "🌈" || input[nr][nc] == "🌈") return Pair(Pair(r,c), Pair(nr,nc))
+            }
+        }
+        return null
+    }
+
     private data class Runs(
         val cells: Set<Pair<Int, Int>>,
         val horizontal: Map<Pair<Int, Int>, Int>,
@@ -129,8 +143,8 @@ internal object Match3Engine {
         val horizontal = runs.horizontal[at] ?: 0
         val vertical = runs.vertical[at] ?: 0
         return when {
-            horizontal >= 5 || vertical >= 5 -> "🌈"
-            horizontal >= 3 && vertical >= 3 -> colorForSpecial(board[at.first][at.second], "B")
+            runs.horizontal.values.any { it >= 5 } || runs.vertical.values.any { it >= 5 } -> "🌈"
+            runs.horizontal.keys.any { p -> (runs.horizontal[p] ?: 0) >= 3 && (runs.vertical[p] ?: 0) >= 3 } -> colorForSpecial(board[at.first][at.second], "B")
             horizontal == 4 -> colorForSpecial(board[at.first][at.second], "H")
             vertical == 4 -> colorForSpecial(board[at.first][at.second], "V")
             else -> null

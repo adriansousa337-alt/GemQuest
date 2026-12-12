@@ -97,6 +97,8 @@ fun GemQuestGame() {
     var lives by remember { mutableIntStateOf(prefs.getInt("lives", 5)) }
     var best by remember { mutableIntStateOf(prefs.getInt("best", 0)) }
     var collected by remember { mutableIntStateOf(prefs.getInt("run_collected", 0)) }
+    var comboCount by remember { mutableIntStateOf(prefs.getInt("run_combos", 0)) }
+    var specialCount by remember { mutableIntStateOf(prefs.getInt("run_specials", 0)) }
     var unlocked by remember { mutableIntStateOf(prefs.getInt("unlocked", 1)) }
     var hammer by remember { mutableIntStateOf(prefs.getInt("hammer", 3)) }
     var shuffle by remember { mutableIntStateOf(prefs.getInt("shuffle", 3)) }
@@ -132,12 +134,12 @@ fun GemQuestGame() {
     fun save() {
         prefs.edit().putInt("level",level).putInt("coins",coins).putInt("lives",lives)
             .putInt("best",best).putInt("unlocked",unlocked).putInt("hammer",hammer)
-            .putInt("shuffle",shuffle).putInt("rainbow",rainbow).putBoolean("music",musicOn).putBoolean("effects",effectsOn).putBoolean("large_text",largeText).putBoolean("high_contrast",highContrast).putBoolean("reduce_motion",reduceMotion).putString("board",board.joinToString("|"){row->row.joinToString(",")}).putInt("run_score",score).putInt("run_moves",moves).putInt("run_collected",collected).putBoolean("in_progress",screen=="game" && !levelFinished).apply()
+            .putInt("shuffle",shuffle).putInt("rainbow",rainbow).putBoolean("music",musicOn).putBoolean("effects",effectsOn).putBoolean("large_text",largeText).putBoolean("high_contrast",highContrast).putBoolean("reduce_motion",reduceMotion).putString("board",board.joinToString("|"){row->row.joinToString(",")}).putInt("run_score",score).putInt("run_moves",moves).putInt("run_collected",collected).putInt("run_combos",comboCount).putInt("run_specials",specialCount).putBoolean("in_progress",screen=="game" && !levelFinished).apply()
     }
-    fun goalIsComplete():Boolean = if(level%5==0 && level%10!=0) collected>=collectGoal(level) else score>=targetFor(level)
-    fun goalText(n:Int):String = when { n%10==0 -> "DESAFIO DO GUARDIÃO! Alcance ${targetFor(n)} pontos"; n%5==0 -> "Colete ${collectGoal(n)} cristais ${collectGemForLevel(n)}"; else -> "Alcance ${targetFor(n)} pontos" }
+    fun goalIsComplete():Boolean = when { level%10==0 -> score>=targetFor(level); level%5==0 -> collected>=collectGoal(level); level%7==0 -> comboCount>=2; level%9==0 -> specialCount>=1; else -> score>=targetFor(level) }
+    fun goalText(n:Int):String = when { n%10==0 -> "DESAFIO DO GUARDIÃO! Alcance ${targetFor(n)} pontos"; n%5==0 -> "Colete ${collectGoal(n)} cristais ${collectGemForLevel(n)}"; n%7==0 -> "Faça 2 cascatas mágicas"; n%9==0 -> "Crie uma pedra especial"; else -> "Alcance ${targetFor(n)} pontos" }
     fun startLevel(n:Int) {
-        level=n; score=0; collected=0; moves=when { n%10==0 -> 30; n%5==0 -> 24; else -> (25-((n-1)/20).coerceAtMost(5)) }; board=newBoard(); selected=null; hintPair=null; activePower=""; levelFinished=false; popup=""
+        level=n; score=0; collected=0; comboCount=0; specialCount=0; moves=when { n%10==0 -> 30; n%5==0 -> 24; else -> (25-((n-1)/20).coerceAtMost(5)) }; board=newBoard(); selected=null; hintPair=null; activePower=""; levelFinished=false; popup=""
         message=goalText(n)+" para concluir a fase!"
         screen="game"; save()
     }
@@ -192,6 +194,8 @@ fun GemQuestGame() {
                 animateResult(result)
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 if(level%5==0 && level%10!=0) collected += (result.collected[collectGemForLevel(level)] ?: 0)
+                if(result.cascades>1) comboCount += result.cascades-1
+                if(result.specialCreated!=null) specialCount++
                 if (result.specialCreated != null) audio.play("special")
                 else if (result.cascades > 1) audio.play("cascade")
                 else audio.play("match")
@@ -233,6 +237,7 @@ fun GemQuestGame() {
         scope.launch {
             animateResult(result)
             if(level%5==0 && level%10!=0) collected += (result.collected[collectGemForLevel(level)] ?: 0)
+            if(result.cascades>1) comboCount += result.cascades-1
             audio.play("special")
             score+=result.points; coins+=maxOf(1,result.removed/3); moves--
             message="Martelo mágico! Área destruída: +${result.points} pontos!"
@@ -258,6 +263,7 @@ fun GemQuestGame() {
                 scope.launch {
                     animateResult(result)
                     if(level%5==0 && level%10!=0) collected += (result.collected[collectGemForLevel(level)] ?: 0)
+                    if(result.cascades>1) comboCount += result.cascades-1
                     score+=result.points; coins+=maxOf(1,result.removed/3); moves--
                     audio.play("special")
                     message="BOMBA ARCO-ÍRIS! Todas as pedras da cor dominante foram removidas."
@@ -416,7 +422,7 @@ fun GemQuestGame() {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Stat("PONTOS",score.toString(),Modifier.weight(1f));Stat("META",if(level%5==0 && level%10!=0) "$collected/${collectGoal(level)} ${collectGemForLevel(level)}" else targetFor(level).toString(),Modifier.weight(1f));Stat("JOGADAS",moves.toString(),Modifier.weight(1f))
+                    Stat("PONTOS",score.toString(),Modifier.weight(1f));Stat("META",when { level%10==0 -> score.toString()+"/"+targetFor(level); level%5==0 -> "$collected/${collectGoal(level)} ${collectGemForLevel(level)}"; level%7==0 -> "$comboCount/2 🔥"; level%9==0 -> "$specialCount/1 ✨"; else -> score.toString()+"/"+targetFor(level) },Modifier.weight(1f));Stat("JOGADAS",moves.toString(),Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(message,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)

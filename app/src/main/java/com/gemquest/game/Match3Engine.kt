@@ -17,7 +17,8 @@ internal object Match3Engine {
         val removed: Int,
         val cascades: Int,
         val specialCreated: String? = null,
-        val valid: Boolean = true
+        val valid: Boolean = true,
+        val collected: Map<String, Int> = emptyMap()
     )
 
     fun color(tile: String): String = if (tile == "🌈") tile else tile.substringBefore("~")
@@ -156,6 +157,10 @@ internal object Match3Engine {
             val expanded = expandSpecials(board, pending)
             total += expanded.size * 100 * cascade
             removedTotal += expanded.size
+            for ((r,c) in expanded) {
+                val gemColor = color(board[r][c])
+                if (gemColor != "🌈") collected[gemColor] = (collected[gemColor] ?: 0) + 1
+            }
             for (c in 0 until SIZE) {
                 val survivors = (0 until SIZE).map { board[it][c] }
                     .filterIndexed { index, _ -> (index to c) !in expanded }
@@ -170,7 +175,7 @@ internal object Match3Engine {
             val fresh = newBoard()
             for (r in 0 until SIZE) for (c in 0 until SIZE) board[r][c] = fresh[r][c]
         }
-        return Result(board.map { it.toList() }, total, removedTotal, cascade - 1, specialCreated)
+        return Result(board.map { it.toList() }, total, removedTotal, cascade - 1, specialCreated, collected = collected)
     }
 
     private fun expandSpecials(board: List<List<String>>, cells: Set<Pair<Int, Int>>): Set<Pair<Int, Int>> {

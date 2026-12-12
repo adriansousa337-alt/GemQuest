@@ -66,6 +66,7 @@ fun GemQuestGame() {
     var coins by remember { mutableIntStateOf(prefs.getInt("coins", 0)) }
     var lives by remember { mutableIntStateOf(prefs.getInt("lives", 5)) }
     var best by remember { mutableIntStateOf(prefs.getInt("best", 0)) }
+    var collected by remember { mutableIntStateOf(0) }
     var unlocked by remember { mutableIntStateOf(prefs.getInt("unlocked", 1)) }
     var hammer by remember { mutableIntStateOf(prefs.getInt("hammer", 3)) }
     var shuffle by remember { mutableIntStateOf(prefs.getInt("shuffle", 3)) }
@@ -82,13 +83,15 @@ fun GemQuestGame() {
             .putInt("best",best).putInt("unlocked",unlocked).putInt("hammer",hammer)
             .putInt("shuffle",shuffle).putInt("rainbow",rainbow).putBoolean("sound",soundOn).apply()
     }
+    fun goalIsComplete():Boolean = if(level%5==0) collected>=collectGoal(level) else score>=targetFor(level)
+    fun goalText(n:Int):String = if(n%5==0) "Colete ${collectGoal(n)} pedras de água 💧" else "Alcance ${targetFor(n)} pontos"
     fun startLevel(n:Int) {
-        level=n; score=0; moves=25; board=newBoard(); selected=null
-        message="Alcance ${targetFor(n)} pontos para concluir a fase!"
+        level=n; score=0; collected=0; moves=25; board=newBoard(); selected=null; activePower=""
+        message=goalText(n)+" para concluir a fase!"
         screen="game"; save()
     }
     fun finishLevel() {
-        if(score>=targetFor(level)) {
+        if(goalIsComplete()) {
             val stars=if(score>=targetFor(level)*2) 3 else if(score>=targetFor(level)*1.4) 2 else 1
             val reward=60+stars*20
             coins+=reward; unlocked=maxOf(unlocked,level+1)
@@ -106,6 +109,7 @@ fun GemQuestGame() {
         val result=Match3Engine.swap(board,fr,fc,tr,tc)
         if(result.valid && result.points>0) {
             board=result.board
+            if(level%5==0) collected += (result.collected["💧"] ?: 0)
             if(soundOn) soundPlayer.startTone(if(result.cascades>1) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_ACK, 110)
             val gained=result.points
             score+=gained; coins+=maxOf(1,result.removed/2); moves--
@@ -119,7 +123,7 @@ fun GemQuestGame() {
             popup=if(result.cascades>1) "🔥 CASCATA x${result.cascades}  +$gained" else "✨ +$gained PONTOS   🪙"
             if(score>best) best=score
             save()
-            if(score>=targetFor(level) || moves<=0) finishLevel()
+            if(goalIsComplete() || moves<=0) finishLevel()
         } else message="Essa troca não formou combinação. Tente outra!"
         selected=null
     }
@@ -127,6 +131,7 @@ fun GemQuestGame() {
         if(activePower!="hammer" || hammer<=0 || moves<=0) return
         val result=Match3Engine.useHammer(board,r,c)
         board=result.board
+        if(level%5==0) collected += (result.collected["💧"] ?: 0)
         if(soundOn) soundPlayer.startTone(ToneGenerator.TONE_PROP_NACK, 130)
         score+=result.points; coins+=maxOf(1,result.removed/3)
         hammer--; moves--; activePower=""; selected=null
@@ -134,7 +139,7 @@ fun GemQuestGame() {
         popup="🔨 +${result.points} PONTOS!"
         if(score>best) best=score
         save()
-        if(score>=targetFor(level) || moves<=0) finishLevel()
+        if(goalIsComplete() || moves<=0) finishLevel()
     }
     fun usePower(power:String) {
         if(moves<=0) return
@@ -143,7 +148,9 @@ fun GemQuestGame() {
             "shuffle" -> if(shuffle>0) { shuffle--; board=Match3Engine.shuffle(); moves--; activePower=""; message="Tabuleiro embaralhado!"; save() } else message="Sem embaralhamentos!"
             "rainbow" -> if(rainbow>0) {
                 val result=Match3Engine.useRainbow(board)
-                rainbow--; board=result.board; score+=result.points; coins+=maxOf(1,result.removed/3); moves--
+                rainbow--; board=result.board
+                if(level%5==0) collected += (result.collected["💧"] ?: 0)
+                score+=result.points; coins+=maxOf(1,result.removed/3); moves--
                 if(soundOn) soundPlayer.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
                 activePower=""; message="BOMBA ARCO-ÍRIS! Todas as pedras da cor dominante foram removidas."
                 popup="🌈 +${result.points} PONTOS!"
@@ -182,10 +189,10 @@ fun GemQuestGame() {
             "map" -> Column(Modifier.fillMaxSize().statusBarsPadding().padding(18.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
                 Header("🗺️ MAPA DE FASES","Fases desbloqueadas: $unlocked")
                 Spacer(Modifier.height(16.dp))
-                for(row in 0..33) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                for(row in 0..99) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     for(col in 1..3) {
                         val n=row*3+col
-                        if(n<=100) {
+                        if(n<=300) {
                             val open=n<=unlocked
                             Box(Modifier.weight(1f).padding(4.dp).height(60.dp).background(if(open)gold else Color(0x884A4E78),RoundedCornerShape(14.dp)).clickable(enabled=open){startLevel(n)},contentAlignment=Alignment.Center) {
                                 Text(if(open)"⭐\n$n" else "🔒",color=if(open)Color(0xFF32145F) else Color.White,fontWeight=FontWeight.Black,textAlign=TextAlign.Center)
@@ -220,7 +227,7 @@ fun GemQuestGame() {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Stat("PONTOS",score.toString(),Modifier.weight(1f));Stat("META",targetFor(level).toString(),Modifier.weight(1f));Stat("JOGADAS",moves.toString(),Modifier.weight(1f))
+                    Stat("PONTOS",score.toString(),Modifier.weight(1f));Stat("META",if(level%5==0) "$collected/${collectGoal(level)}" else targetFor(level).toString(),Modifier.weight(1f));Stat("JOGADAS",moves.toString(),Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(message,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
@@ -301,7 +308,8 @@ fun GemQuestGame() {
         Column(horizontalAlignment=Alignment.CenterHorizontally){Text("$icon $count",fontSize=15.sp);Text(label,fontSize=8.sp,fontWeight=FontWeight.Black,color=Color.White)}
     }
 }
-private fun targetFor(level:Int)=800+(level-1)*250
+private fun targetFor(level:Int)=800+(level-1)*100+((level-1)/10)*250
+private fun collectGoal(level:Int)=10+level/5
 private fun todayKey()=SimpleDateFormat("yyyyMMdd",Locale.US).format(Date())
 private fun newBoard():List<List<String>> = Match3Engine.newBoard()
 /*

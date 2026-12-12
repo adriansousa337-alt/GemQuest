@@ -4,19 +4,24 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.SoundPool
+import android.os.Handler
+import android.os.Looper
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Procedural, original chiptune-style audio. WAV files are generated locally at
- * runtime, so the game does not depend on copyrighted or remotely hosted assets.
+ * Original fantasy audio. Expensive WAV synthesis runs off the UI thread.
+ * MediaPlayer uses prepareAsync so the first screen is never blocked by audio.
  */
 internal class GameAudio(context: Context) {
     private val appContext = context.applicationContext
+    private val main = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
     private val soundPool = SoundPool.Builder()
-        .setMaxStreams(4)
+        .setMaxStreams(6)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
@@ -25,65 +30,94 @@ internal class GameAudio(context: Context) {
         ).build()
     private val sounds = mutableMapOf<String, Int>()
     private val loadedSounds = mutableSetOf<Int>()
-    private val queuedPlays = mutableMapOf<Int, Int>()
+    private val queuedEffects = ArrayDeque<String>()
     private var musicPlayer: MediaPlayer? = null
     private var musicScene = "menu"
-    private var musicEnabled = true
-    private var effectsEnabled = true
-    private var foreground = true
-    private var released = false
+    @Volatile private var musicEnabled = true
+    @Volatile private var effectsEnabled = true
+    @Volatile private var foreground = true
+    @Volatile private var released = false
+    private var audioFilesReady = false
 
     init {
         soundPool.setOnLoadCompleteListener { pool, sampleId, status ->
-            if (status == 0) {
+            if (status == 0 && !released) {
                 loadedSounds.add(sampleId)
-                val queued = queuedPlays.remove(sampleId) ?: 0
-                if (queued > 0) pool.play(sampleId, 0.16f, 0.16f, 1, 0, 1f)
+                val name = sounds.entries.firstOrNull { it.value == sampleId }?.key
+                if (name != null) {
+                    val queued = synchronized(queuedEffects) { queuedEffects.remove(name) }
+                    if (queued && effectsEnabled && foreground) playLoaded(sampleId, name)
+                }
             }
         }
-        val dir = File(appContext.cacheDir, "gemquest_audio").apply { mkdirs() }
-        val effects = mapOf(
-            "select" to listOf(659.25),
-            "swap" to listOf(392.0, 523.25),
-            "match" to listOf(523.25, 659.25, 783.99),
-            "cascade" to listOf(523.25, 659.25, 783.99, 987.77, 1174.66),
-            "special" to listOf(392.0, 523.25, 659.25, 783.99, 987.77, 1174.66),
-            "win" to listOf(523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51),
-            "lose" to listOf(392.0, 349.23, 293.66)
-        )
-        effects.forEach { (name, notes) ->
-            val file = File(dir, "${name}_soft_v3.wav")
-            if (!file.exists()) writeTone(file, notes, 0.072)
-            sounds[name] = soundPool.load(file.absolutePath, 1)
+        worker.execute {
+            val dir = File(appContext.cacheDir, "gemquest_audio_v4").apply { mkdirs() }
+            val effects = mapOf(
+                "select" to listOf(659.25, 987.77),
+                "swap" to listOf(392.00, 523.25, 659.25),
+                "match" to listOf(523.25, 659.25, 783.99, 1046.50),
+                "cascade" to listOf(523.25, 659.25, 783.99, 987.77, 1174.66, 1396.91),
+                "special" to listOf(392.00, 523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98),
+                "win" to listOf(523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51, 1567.98),
+                "lose" to listOf(392.00, 349.23, 293.66)
+            )
+            effects.forEach { (name, notes) ->
+                val file = File(dir, "${name}_fantasy_v4.wav")
+                if (!file.exists()) writeEffect(file, notes, if (name == "select") .075 else .105)
+            }
+            val scenes = listOf("menu", "game", "victory")
+            scenes.forEachIndexed { index, scene ->
+                val track = File(dir, "gemquest_${scene}_orchestral_v4.wav")
+                if (!track.exists()) writeMusic(track, index)
+            }
+            if (!released) main.post {
+                if (released) return@post
+                audioFilesReady = true
+                effects.forEach { (name, _) ->
+                    val file = File(dir, "${name}_fantasy_v4.wav")
+                    sounds[name] = soundPool.load(file.absolutePath, 1)
+                }
+                loadSceneMusic(dir, musicScene)
+            }
         }
-        val scenes = listOf("menu", "game", "victory")
-        scenes.forEachIndexed { index, scene ->
-            val track = File(dir, "gemquest_" + scene + "_calm_v3.wav")
-            if (!track.exists()) writeMusic(track, index)
-        }
-        loadSceneMusic(dir, musicScene)
     }
 
     fun setScene(scene: String) {
         val next = if (scene == "game" || scene == "victory") scene else "menu"
         if (next == musicScene) return
         musicScene = next
-        val dir = File(appContext.cacheDir, "gemquest_audio")
-        runCatching { musicPlayer?.stop(); musicPlayer?.release(); musicPlayer = null }
-        loadSceneMusic(dir, musicScene)
+        if (audioFilesReady && !released) {
+            val dir = File(appContext.cacheDir, "gemquest_audio_v4")
+            loadSceneMusic(dir, musicScene)
+        }
     }
 
     private fun loadSceneMusic(dir: File, scene: String) {
-        val track = File(dir, "gemquest_" + scene + "_calm_v2.wav")
+        if (released) return
+        val track = File(dir, "gemquest_${scene}_orchestral_v4.wav")
         runCatching {
+            musicPlayer?.setOnPreparedListener(null)
+            musicPlayer?.release()
             musicPlayer = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+                )
                 setDataSource(track.absolutePath)
                 isLooping = true
-                setVolume(0.085f, 0.085f)
-                prepare()
+                setVolume(.24f, .24f)
+                setOnPreparedListener { player ->
+                    if (released) player.release()
+                    else if (foreground && musicEnabled) runCatching { player.start() }
+                }
+                setOnErrorListener { player, _, _ ->
+                    runCatching { player.release() }
+                    if (musicPlayer === player) musicPlayer = null
+                    true
+                }
+                prepareAsync()
             }
         }
-        updateMusic()
     }
 
     fun setMusicEnabled(enabled: Boolean) {
@@ -93,13 +127,29 @@ internal class GameAudio(context: Context) {
 
     fun setEffectsEnabled(enabled: Boolean) {
         effectsEnabled = enabled
+        if (!enabled) synchronized(queuedEffects) { queuedEffects.clear() }
     }
 
     fun play(name: String) {
         if (released || !foreground || !effectsEnabled) return
         val id = sounds[name] ?: return
-        if (id in loadedSounds) soundPool.play(id, 0.16f, 0.16f, 1, 0, 1f)
-        else queuedPlays[id] = 1
+        if (id in loadedSounds) playLoaded(id, name)
+        else synchronized(queuedEffects) {
+            if (queuedEffects.size < 2 && name !in queuedEffects) queuedEffects.addLast(name)
+        }
+    }
+
+    private fun playLoaded(id: Int, name: String) {
+        if (released || !foreground || !effectsEnabled) return
+        val volume = when (name) {
+            "select" -> .12f
+            "swap" -> .22f
+            "match" -> .30f
+            "cascade" -> .34f
+            "special", "win" -> .40f
+            else -> .22f
+        }
+        runCatching { soundPool.play(id, volume, volume, 1, 0, 1f) }
     }
 
     fun onForeground() {
@@ -124,47 +174,53 @@ internal class GameAudio(context: Context) {
     fun release() {
         if (released) return
         released = true
+        worker.shutdownNow()
+        main.removeCallbacksAndMessages(null)
         runCatching { musicPlayer?.stop() }
         runCatching { musicPlayer?.release() }
         musicPlayer = null
-        soundPool.release()
+        runCatching { soundPool.release() }
     }
 
-    private fun writeTone(file: File, notes: List<Double>, noteSeconds: Double) {
+    private fun writeEffect(file: File, notes: List<Double>, noteSeconds: Double) {
         val rate = 22050
         val samples = mutableListOf<Short>()
         notes.forEachIndexed { index, frequency ->
             val count = (rate * noteSeconds).toInt()
             repeat(count) { i ->
                 val t = i.toDouble() / rate
-                val fade = minOf(1.0, i / (rate * 0.012).toDouble(), (count - i) / (rate * 0.025).toDouble())
-                val vibrato = 1.0 + 0.004 * sin(2.0 * PI * 5.0 * t)
-                val fundamental = sin(2.0 * PI * frequency * vibrato * t)
-                val overtone = sin(2.0 * PI * frequency * 2.0 * t) * 0.16
-                val shimmer = sin(2.0 * PI * frequency * 3.0 * t) * 0.055
-                samples.add(((fundamental + overtone + shimmer) * fade * 2500.0).toInt().toShort())
+                val attack = minOf(1.0, i / (rate * .004).toDouble())
+                val decay = kotlin.math.exp(-t * 8.0)
+                val fundamental = sin(2.0 * PI * frequency * t)
+                val second = sin(2.0 * PI * frequency * 2.01 * t) * .28
+                val third = sin(2.0 * PI * frequency * 3.98 * t) * .10
+                val shimmer = sin(2.0 * PI * frequency * 5.02 * t) * .045
+                val body = (fundamental + second + third + shimmer) * attack * decay
+                samples.add((body * 4700.0).toInt().toShort())
             }
-            if (index != notes.lastIndex) repeat((rate * 0.012).toInt()) { samples.add(0) }
+            if (index != notes.lastIndex) repeat((rate * .018).toInt()) { samples.add(0) }
         }
         writeWav(file, samples.toShortArray(), rate)
     }
 
     private fun writeMusic(file: File, style: Int) {
         val rate = 22050
-        val seconds = 40
+        val seconds = 32
         val samples = ShortArray(rate * seconds)
-        // Original, calm fantasy soundtrack: warm chords, soft plucks and a gentle bass.
-        // A slower four-chord progression avoids the sharp, repetitive chiptune feel.
-        val chords = if (style == 1) arrayOf(
-            doubleArrayOf(220.00, 261.63, 329.63), doubleArrayOf(196.00, 246.94, 293.66),
-            doubleArrayOf(174.61, 220.00, 261.63), doubleArrayOf(196.00, 246.94, 293.66)
-        ) else if (style == 2) arrayOf(
-            doubleArrayOf(261.63, 329.63, 392.00), doubleArrayOf(293.66, 369.99, 440.00),
-            doubleArrayOf(329.63, 392.00, 493.88), doubleArrayOf(392.00, 493.88, 587.33)
-        ) else arrayOf(
-            doubleArrayOf(261.63, 329.63, 392.00), doubleArrayOf(220.00, 261.63, 329.63),
-            doubleArrayOf(174.61, 220.00, 261.63), doubleArrayOf(196.00, 246.94, 293.66)
-        )
+        val chords = when (style) {
+            1 -> arrayOf(
+                doubleArrayOf(220.00, 261.63, 329.63), doubleArrayOf(196.00, 246.94, 293.66),
+                doubleArrayOf(174.61, 220.00, 261.63), doubleArrayOf(196.00, 246.94, 293.66)
+            )
+            2 -> arrayOf(
+                doubleArrayOf(261.63, 329.63, 392.00), doubleArrayOf(293.66, 369.99, 440.00),
+                doubleArrayOf(329.63, 392.00, 493.88), doubleArrayOf(392.00, 493.88, 587.33)
+            )
+            else -> arrayOf(
+                doubleArrayOf(261.63, 329.63, 392.00), doubleArrayOf(220.00, 261.63, 329.63),
+                doubleArrayOf(174.61, 220.00, 261.63), doubleArrayOf(196.00, 246.94, 293.66)
+            )
+        }
         val melody = if (style == 1) doubleArrayOf(
             440.00, 523.25, 659.25, 523.25, 392.00, 440.00, 523.25, 392.00,
             349.23, 440.00, 523.25, 440.00, 392.00, 349.23, 329.63, 392.00
@@ -175,30 +231,28 @@ internal class GameAudio(context: Context) {
             523.25, 392.00, 440.00, 329.63, 392.00, 329.63, 293.66, 261.63,
             349.23, 440.00, 392.00, 329.63, 293.66, 392.00, 329.63, 261.63
         )
-        val beat = if (style == 1) 0.82 else if (style == 2) 0.72 else 1.08
+        val beat = if (style == 1) .82 else if (style == 2) .72 else 1.08
         for (i in samples.indices) {
             val t = i.toDouble() / rate
-            val chordIndex = ((t / 8.0).toInt() % chords.size)
-            val chord = chords[chordIndex]
+            val chord = chords[((t / 8.0).toInt() % chords.size)]
             val localBeat = (t % beat) / beat
-            val noteIndex = ((t / beat).toInt() % melody.size)
-            val note = melody[noteIndex]
+            val note = melody[((t / beat).toInt() % melody.size)]
             val attack = minOf(1.0, localBeat * 5.0)
             val release = minOf(1.0, (1.0 - localBeat) * 3.0)
             val pluckEnvelope = attack * release
-            val pluck = (sin(2.0 * PI * note * t) * 0.038 +
-                sin(2.0 * PI * note * 2.0 * t) * 0.006) * pluckEnvelope
+            val pluck = (sin(2.0 * PI * note * t) * .042 +
+                sin(2.0 * PI * note * 2.0 * t) * .012 +
+                sin(2.0 * PI * note * 3.0 * t) * .004) * pluckEnvelope
             val pad = chord.sumOf { frequency ->
-                sin(2.0 * PI * frequency * t) * 0.020 +
-                    sin(2.0 * PI * frequency * 0.5 * t) * 0.008
+                sin(2.0 * PI * frequency * t) * .024 +
+                    sin(2.0 * PI * frequency * .5 * t) * .009
             } / 3.0
-            val bassFrequency = chord[0] / 2.0
-            val bass = sin(2.0 * PI * bassFrequency * t) * 0.025
-            val fadeIn = minOf(1.0, t / 2.0)
-            val fadeOut = minOf(1.0, (seconds - t) / 2.0)
-            val loopFade = minOf(fadeIn, fadeOut)
-            samples[i] = ((pluck + pad + bass) * loopFade * 11500.0).toInt()
-                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            val bass = sin(2.0 * PI * chord[0] / 2.0 * t) * .022
+            val bell = sin(2.0 * PI * melody[((t / (beat * 2.0)).toInt() % melody.size)] * 2.0 * t) *
+                .008 * minOf(1.0, localBeat * 4.0)
+            val fade = minOf(1.0, t / 1.5, (seconds - t) / 1.5)
+            samples[i] = ((pluck + pad + bass + bell) * fade * 12000.0)
+                .toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         writeWav(file, samples, rate)
     }

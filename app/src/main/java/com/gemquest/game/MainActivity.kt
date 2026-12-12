@@ -70,6 +70,7 @@ fun GemQuestGame() {
         score = 0
         moves = 25
         message = "Combine 3 elementos iguais para liberar magia!"
+        comboPopup = ""
     }
 
     fun tap(r: Int, c: Int) {
@@ -91,11 +92,13 @@ fun GemQuestGame() {
         val tmp = swapped[r][c]
         swapped[r][c] = swapped[old.first][old.second]
         swapped[old.first][old.second] = tmp
+        val risingGems = findMatchedGemSymbols(swapped)
         val result = clearMatches(swapped)
         if (result.second > 0) {
             board = result.first
             score += result.second * 100
             moves--
+            comboPopup = "${risingGems.ifEmpty { listOf("✨") }.joinToString(" ")}   +${result.second * 100} PONTOS"
             message = "✨ Combinação mágica! +${result.second * 100} pontos"
             if (score >= level * 1500) {
                 level++
@@ -114,6 +117,7 @@ fun GemQuestGame() {
             )
         )
     ) {
+        AnimatedVisibility(visible = showScreen, enter = fadeIn(tween(650)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(650))) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -174,6 +178,7 @@ fun GemQuestGame() {
             }
             Spacer(Modifier.height(8.dp))
 
+            Box(contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.fillMaxWidth()
                     .shadow(16.dp, RoundedCornerShape(22.dp))
@@ -206,6 +211,19 @@ fun GemQuestGame() {
                     }
                     if (r != 7) Spacer(Modifier.height(4.dp))
                 }
+            }
+            AnimatedVisibility(
+                visible = comboPopup.isNotEmpty(),
+                enter = fadeIn(tween(160)) + slideInVertically(initialOffsetY = { it / 2 }, animationSpec = tween(430)),
+                exit = fadeOut(tween(220)) + slideOutVertically(targetOffsetY = { -it }, animationSpec = tween(300)),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp)
+            ) {
+                Text(comboPopup, color = Color(0xFFFFF2A6), fontSize = 17.sp, fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.shadow(10.dp, RoundedCornerShape(18.dp))
+                        .background(Color(0xEE27365F), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 14.dp, vertical = 9.dp))
+            }
             }
 
             Spacer(Modifier.height(11.dp))
@@ -241,6 +259,7 @@ fun GemQuestGame() {
                 }
             }
             Spacer(Modifier.height(7.dp))
+        }
         }
     }
 }

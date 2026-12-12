@@ -54,9 +54,12 @@ internal object Match3Engine {
 
         // Color bomb + any gem: clear every gem of the swapped gem's color.
         if (input[fr][fc] == "🌈" || input[tr][tc] == "🌈") {
+            val bothRainbow = input[fr][fc] == "🌈" && input[tr][tc] == "🌈"
             val target = if (input[fr][fc] == "🌈") color(input[tr][tc]) else color(input[fr][fc])
             val removed = mutableSetOf<Pair<Int, Int>>()
-            for (r in 0 until SIZE) for (c in 0 until SIZE) if (color(b[r][c]) == target || b[r][c] == "🌈") removed.add(r to c)
+            for (r in 0 until SIZE) for (c in 0 until SIZE) {
+                if (bothRainbow || color(b[r][c]) == target || b[r][c] == "🌈") removed.add(r to c)
+            }
             return settle(b, removed, null)
         }
 

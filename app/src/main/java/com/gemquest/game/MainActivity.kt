@@ -105,17 +105,18 @@ fun GemQuestGame() {
     var highContrast by remember { mutableStateOf(prefs.getBoolean("high_contrast", false)) }
     var reduceMotion by remember { mutableStateOf(prefs.getBoolean("reduce_motion", false)) }
     var hintPair by remember { mutableStateOf<Pair<Pair<Int,Int>,Pair<Int,Int>>?>(null) }
+    var message by remember { mutableStateOf("Combine 3 elementos iguais para liberar magia!") }
+    var popup by remember { mutableStateOf("") }
     SideEffect {
         audio.setMusicEnabled(musicOn)
         audio.setEffectsEnabled(effectsOn)
         audio.setScene(if (popup.contains("CONCLUÍDA")) "victory" else if (screen == "game") "game" else "menu")
     }
-    var message by remember { mutableStateOf("Combine 3 elementos iguais para liberar magia!") }
-    var popup by remember { mutableStateOf("") }
     var dailyClaimed by remember { mutableStateOf(prefs.getString("daily", "") == todayKey()) }
     var selected by remember { mutableStateOf<Pair<Int,Int>?>(null) }
     var activePower by remember { mutableStateOf("") }
     var invalidSwapInProgress by remember { mutableStateOf(false) }
+    var levelFinished by remember { mutableStateOf(false) }
 
     fun save() {
         prefs.edit().putInt("level",level).putInt("coins",coins).putInt("lives",lives)
@@ -125,11 +126,13 @@ fun GemQuestGame() {
     fun goalIsComplete():Boolean = if(level%5==0 && level%10!=0) collected>=collectGoal(level) else score>=targetFor(level)
     fun goalText(n:Int):String = when { n%10==0 -> "FASE BÔNUS! Alcance ${targetFor(n)} pontos"; n%5==0 -> "Colete ${collectGoal(n)} pedras de água 💧"; else -> "Alcance ${targetFor(n)} pontos" }
     fun startLevel(n:Int) {
-        level=n; score=0; collected=0; moves=if(n%10==0) 30 else 25; board=newBoard(); selected=null; hintPair=null; activePower=""
+        level=n; score=0; collected=0; moves=if(n%10==0) 30 else 25; board=newBoard(); selected=null; hintPair=null; activePower=""; levelFinished=false; popup=""
         message=goalText(n)+" para concluir a fase!"
         screen="game"; save()
     }
     fun finishLevel() {
+        if(levelFinished) return
+        levelFinished=true
         if(goalIsComplete()) {
             val stars=if(score>=targetFor(level)*2) 3 else if(score>=targetFor(level)*1.4) 2 else 1
             val reward=(60+stars*20)*(if(level%10==0) 2 else 1)
@@ -219,7 +222,7 @@ fun GemQuestGame() {
                 save()
             } else message="Sem pedras arco-íris!"
         }
-        if(score>=targetFor(level) || moves<=0) finishLevel()
+        if(goalIsComplete() || moves<=0) finishLevel()
     }
 
     LaunchedEffect(popup) { if(popup.isNotEmpty()){delay(1600);popup=""} }

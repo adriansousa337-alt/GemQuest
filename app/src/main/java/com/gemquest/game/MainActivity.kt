@@ -2,8 +2,6 @@ package com.gemquest.game
 
 import android.os.Bundle
 import android.content.Context
-import android.media.AudioManager
-import android.media.ToneGenerator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
@@ -21,6 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -56,8 +57,22 @@ class MainActivity : ComponentActivity() {
 fun GemQuestGame() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("gemquest_save", Context.MODE_PRIVATE) }
-    val soundPlayer = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 70) }
-    DisposableEffect(Unit) { onDispose { soundPlayer.release() } }
+    val audio = remember { GameAudio(context) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, audio) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> audio.onForeground()
+                Lifecycle.Event.ON_STOP -> audio.onBackground()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            audio.release()
+        }
+    }
     var screen by remember { mutableStateOf("home") }
     var board by remember { mutableStateOf(newBoard()) }
     var score by remember { mutableIntStateOf(0) }
@@ -71,7 +86,12 @@ fun GemQuestGame() {
     var hammer by remember { mutableIntStateOf(prefs.getInt("hammer", 3)) }
     var shuffle by remember { mutableIntStateOf(prefs.getInt("shuffle", 3)) }
     var rainbow by remember { mutableIntStateOf(prefs.getInt("rainbow", 1)) }
-    var soundOn by remember { mutableStateOf(prefs.getBoolean("sound", true)) }
+    var musicOn by remember { mutableStateOf(prefs.getBoolean("music", true)) }
+    var effectsOn by remember { mutableStateOf(prefs.getBoolean("effects", true)) }
+    SideEffect {
+        audio.setMusicEnabled(musicOn)
+        audio.setEffectsEnabled(effectsOn)
+    }
     var message by remember { mutableStateOf("Combine 3 elementos iguais para liberar magia!") }
     var popup by remember { mutableStateOf("") }
     var dailyClaimed by remember { mutableStateOf(prefs.getString("daily", "") == todayKey()) }
@@ -81,7 +101,7 @@ fun GemQuestGame() {
     fun save() {
         prefs.edit().putInt("level",level).putInt("coins",coins).putInt("lives",lives)
             .putInt("best",best).putInt("unlocked",unlocked).putInt("hammer",hammer)
-            .putInt("shuffle",shuffle).putInt("rainbow",rainbow).putBoolean("sound",soundOn).apply()
+            .putInt("shuffle",shuffle).putInt("rainbow",rainbow).putBoolean("music",musicOn).putBoolean("effects",effectsOn).apply()
     }
     fun goalIsComplete():Boolean = if(level%5==0) collected>=collectGoal(level) else score>=targetFor(level)
     fun goalText(n:Int):String = if(n%5==0) "Colete ${collectGoal(n)} pedras de água 💧" else "Alcance ${targetFor(n)} pontos"
@@ -95,10 +115,12 @@ fun GemQuestGame() {
             val stars=if(score>=targetFor(level)*2) 3 else if(score>=targetFor(level)*1.4) 2 else 1
             val reward=60+stars*20
             coins+=reward; unlocked=maxOf(unlocked,level+1)
+            audio.play("win")
             popup="🏆 FASE CONCLUÍDA!  $stars ⭐  +$reward 🪙"
             message="Você avançou! Recompensa: $reward moedas."
         } else {
             lives=(lives-1).coerceAtLeast(0)
+            audio.play("lose")
             popup="💔 FIM DOS MOVIMENTOS"
             message="Não foi dessa vez. Tente novamente!"
         }
@@ -110,7 +132,9 @@ fun GemQuestGame() {
         if(result.valid && result.points>0) {
             board=result.board
             if(level%5==0) collected += (result.collected["💧"] ?: 0)
-            if(soundOn) soundPlayer.startTone(if(result.cascades>1) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_ACK, 110)
+            audio.play("swap")
+            if (result.cascades > 1) audio.play("cascade") else audio.play("match")
+            if (result.specialCreated != null) audio.play("special")
             val gained=result.points
             score+=gained; coins+=maxOf(1,result.removed/2); moves--
             message=when {
@@ -124,7 +148,7 @@ fun GemQuestGame() {
             if(score>best) best=score
             save()
             if(goalIsComplete() || moves<=0) finishLevel()
-        } else message="Essa troca não formou combinação. Tente outra!"
+        } else { audio.play("swap"); message="Essa troca não formou combinação. Tente outra!" }
         selected=null
     }
     fun useHammerAt(r:Int,c:Int) {
@@ -132,7 +156,7 @@ fun GemQuestGame() {
         val result=Match3Engine.useHammer(board,r,c)
         board=result.board
         if(level%5==0) collected += (result.collected["💧"] ?: 0)
-        if(soundOn) soundPlayer.startTone(ToneGenerator.TONE_PROP_NACK, 130)
+        audio.play("special")
         score+=result.points; coins+=maxOf(1,result.removed/3)
         hammer--; moves--; activePower=""; selected=null
         message="Martelo mágico! Área destruída: +${result.points} pontos!"
@@ -151,7 +175,7 @@ fun GemQuestGame() {
                 rainbow--; board=result.board
                 if(level%5==0) collected += (result.collected["💧"] ?: 0)
                 score+=result.points; coins+=maxOf(1,result.removed/3); moves--
-                if(soundOn) soundPlayer.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
+                audio.play("special")
                 activePower=""; message="BOMBA ARCO-ÍRIS! Todas as pedras da cor dominante foram removidas."
                 popup="🌈 +${result.points} PONTOS!"
                 if(score>best) best=score
@@ -180,9 +204,15 @@ fun GemQuestGame() {
                 Spacer(Modifier.height(9.dp))
                 BigButton("🏆 RECORDES",{screen="rank"},Color(0xFFB69AFF))
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("Som",color=Color.White)
-                    Switch(checked=soundOn,onCheckedChange={soundOn=it;save()})
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text("🎵 Música",color=Color.White,fontSize=12.sp)
+                        Switch(checked=musicOn,onCheckedChange={musicOn=it;audio.setMusicEnabled(it);save()})
+                    }
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text("🔊 Efeitos",color=Color.White,fontSize=12.sp)
+                        Switch(checked=effectsOn,onCheckedChange={effectsOn=it;audio.setEffectsEnabled(it);save()})
+                    }
                 }
                 Text("Melhor pontuação: $best",color=pale,fontSize=12.sp)
             }

@@ -134,17 +134,25 @@ internal class GameAudio(context: Context) {
         val samples = ShortArray(rate * seconds)
         // Original, calm fantasy soundtrack: warm chords, soft plucks and a gentle bass.
         // A slower four-chord progression avoids the sharp, repetitive chiptune feel.
-        val chords = arrayOf(
-            doubleArrayOf(261.63, 329.63, 392.00), // C
-            doubleArrayOf(220.00, 261.63, 329.63), // Am
-            doubleArrayOf(174.61, 220.00, 261.63), // F
-            doubleArrayOf(196.00, 246.94, 293.66)  // G
+        val chords = if (style == 1) arrayOf(
+            doubleArrayOf(220.00, 261.63, 329.63), doubleArrayOf(196.00, 246.94, 293.66),
+            doubleArrayOf(174.61, 220.00, 261.63), doubleArrayOf(196.00, 246.94, 293.66)
+        ) else if (style == 2) arrayOf(
+            doubleArrayOf(261.63, 329.63, 392.00), doubleArrayOf(293.66, 369.99, 440.00),
+            doubleArrayOf(329.63, 392.00, 493.88), doubleArrayOf(392.00, 493.88, 587.33)
+        ) else arrayOf(
+            doubleArrayOf(261.63, 329.63, 392.00), doubleArrayOf(220.00, 261.63, 329.63),
+            doubleArrayOf(174.61, 220.00, 261.63), doubleArrayOf(196.00, 246.94, 293.66)
         )
-        val melody = doubleArrayOf(
-            523.25, 392.00, 440.00, 329.63,
-            392.00, 329.63, 293.66, 261.63,
-            349.23, 440.00, 392.00, 329.63,
-            293.66, 392.00, 329.63, 261.63
+        val melody = if (style == 1) doubleArrayOf(
+            440.00, 523.25, 659.25, 523.25, 392.00, 440.00, 523.25, 392.00,
+            349.23, 440.00, 523.25, 440.00, 392.00, 349.23, 329.63, 392.00
+        ) else if (style == 2) doubleArrayOf(
+            523.25, 659.25, 784.00, 1046.50, 987.77, 784.00, 880.00, 1046.50,
+            1174.66, 1046.50, 987.77, 784.00, 880.00, 1046.50, 1318.51, 1568.00
+        ) else doubleArrayOf(
+            523.25, 392.00, 440.00, 329.63, 392.00, 329.63, 293.66, 261.63,
+            349.23, 440.00, 392.00, 329.63, 293.66, 392.00, 329.63, 261.63
         )
         val beat = 1.0
         for (i in samples.indices) {

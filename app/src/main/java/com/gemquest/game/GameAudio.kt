@@ -54,13 +54,13 @@ internal class GameAudio(context: Context) {
             if (!file.exists()) writeTone(file, notes, 0.105)
             sounds[name] = soundPool.load(file.absolutePath, 1)
         }
-        val music = File(dir, "magic_loop.wav")
+        val music = File(dir, "gentle_magic_v2.wav")
         if (!music.exists()) writeMusic(music)
         runCatching {
             musicPlayer = MediaPlayer().apply {
                 setDataSource(music.absolutePath)
                 isLooping = true
-                setVolume(0.34f, 0.34f)
+                setVolume(0.22f, 0.22f)
                 prepare()
             }
         }
@@ -130,27 +130,46 @@ internal class GameAudio(context: Context) {
 
     private fun writeMusic(file: File) {
         val rate = 22050
-        val seconds = 24
+        val seconds = 32
         val samples = ShortArray(rate * seconds)
-        // Original, gentle magical arpeggio with a soft bass pulse.
-        val melody = doubleArrayOf(523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 698.46,
-            493.88, 587.33, 739.99, 587.33, 440.0, 554.37, 659.25, 554.37)
-        val beat = 0.375
+        // Original, calm fantasy soundtrack: warm chords, soft plucks and a gentle bass.
+        // A slower four-chord progression avoids the sharp, repetitive chiptune feel.
+        val chords = arrayOf(
+            doubleArrayOf(261.63, 329.63, 392.00), // C
+            doubleArrayOf(220.00, 261.63, 329.63), // Am
+            doubleArrayOf(174.61, 220.00, 261.63), // F
+            doubleArrayOf(196.00, 246.94, 293.66)  // G
+        )
+        val melody = doubleArrayOf(
+            523.25, 392.00, 440.00, 329.63,
+            392.00, 329.63, 293.66, 261.63,
+            349.23, 440.00, 392.00, 329.63,
+            293.66, 392.00, 329.63, 261.63
+        )
+        val beat = 1.0
         for (i in samples.indices) {
             val t = i.toDouble() / rate
-            val step = ((t / beat).toInt()) % melody.size
-            val local = (t % beat) / beat
-            val note = melody[step]
-            val attack = minOf(1.0, local * 12.0)
-            val release = minOf(1.0, (1.0 - local) * 5.0)
-            val envelope = attack * release
-            val lead = sin(2.0 * PI * note * t) * 0.19 +
-                sin(2.0 * PI * note * 2.0 * t) * 0.055
-            val bassFreq = note / 4.0
-            val bass = sin(2.0 * PI * bassFreq * t) * 0.13
-            val pad = sin(2.0 * PI * (note * 1.5) * t) * 0.035
-            val fade = minOf(1.0, t / 1.5, (seconds - t) / 1.5)
-            samples[i] = ((lead * envelope + bass + pad) * fade * 12500.0).toInt().toShort()
+            val chordIndex = ((t / 8.0).toInt() % chords.size)
+            val chord = chords[chordIndex]
+            val localBeat = (t % beat) / beat
+            val noteIndex = ((t / beat).toInt() % melody.size)
+            val note = melody[noteIndex]
+            val attack = minOf(1.0, localBeat * 5.0)
+            val release = minOf(1.0, (1.0 - localBeat) * 3.0)
+            val pluckEnvelope = attack * release
+            val pluck = (sin(2.0 * PI * note * t) * 0.075 +
+                sin(2.0 * PI * note * 2.0 * t) * 0.012) * pluckEnvelope
+            val pad = chord.sumOf { frequency ->
+                sin(2.0 * PI * frequency * t) * 0.035 +
+                    sin(2.0 * PI * frequency * 0.5 * t) * 0.012
+            } / 3.0
+            val bassFrequency = chord[0] / 2.0
+            val bass = sin(2.0 * PI * bassFrequency * t) * 0.055
+            val fadeIn = minOf(1.0, t / 2.0)
+            val fadeOut = minOf(1.0, (seconds - t) / 2.0)
+            val loopFade = minOf(fadeIn, fadeOut)
+            samples[i] = ((pluck + pad + bass) * loopFade * 11500.0).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         writeWav(file, samples, rate)
     }

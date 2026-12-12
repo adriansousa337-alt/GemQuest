@@ -101,6 +101,10 @@ fun GemQuestGame() {
     var rainbow by remember { mutableIntStateOf(prefs.getInt("rainbow", 1)) }
     var musicOn by remember { mutableStateOf(prefs.getBoolean("music", true)) }
     var effectsOn by remember { mutableStateOf(prefs.getBoolean("effects", true)) }
+    var largeText by remember { mutableStateOf(prefs.getBoolean("large_text", false)) }
+    var highContrast by remember { mutableStateOf(prefs.getBoolean("high_contrast", false)) }
+    var reduceMotion by remember { mutableStateOf(prefs.getBoolean("reduce_motion", false)) }
+    var hintPair by remember { mutableStateOf<Pair<Pair<Int,Int>,Pair<Int,Int>>?>(null) }
     SideEffect {
         audio.setMusicEnabled(musicOn)
         audio.setEffectsEnabled(effectsOn)
@@ -115,19 +119,21 @@ fun GemQuestGame() {
     fun save() {
         prefs.edit().putInt("level",level).putInt("coins",coins).putInt("lives",lives)
             .putInt("best",best).putInt("unlocked",unlocked).putInt("hammer",hammer)
-            .putInt("shuffle",shuffle).putInt("rainbow",rainbow).putBoolean("music",musicOn).putBoolean("effects",effectsOn).apply()
+            .putInt("shuffle",shuffle).putInt("rainbow",rainbow).putBoolean("music",musicOn).putBoolean("effects",effectsOn).putBoolean("large_text",largeText).putBoolean("high_contrast",highContrast).putBoolean("reduce_motion",reduceMotion).apply()
     }
-    fun goalIsComplete():Boolean = if(level%5==0) collected>=collectGoal(level) else score>=targetFor(level)
-    fun goalText(n:Int):String = if(n%5==0) "Colete ${collectGoal(n)} pedras de água 💧" else "Alcance ${targetFor(n)} pontos"
+    fun goalIsComplete():Boolean = if(level%5==0 && level%10!=0) collected>=collectGoal(level) else score>=targetFor(level)
+    fun goalText(n:Int):String = when { n%10==0 -> "FASE BÔNUS! Alcance ${targetFor(n)} pontos"; n%5==0 -> "Colete ${collectGoal(n)} pedras de água 💧"; else -> "Alcance ${targetFor(n)} pontos" }
     fun startLevel(n:Int) {
-        level=n; score=0; collected=0; moves=25; board=newBoard(); selected=null; activePower=""
+        level=n; score=0; collected=0; moves=if(n%10==0) 30 else 25; board=newBoard(); selected=null; hintPair=null; activePower=""
         message=goalText(n)+" para concluir a fase!"
         screen="game"; save()
     }
     fun finishLevel() {
         if(goalIsComplete()) {
             val stars=if(score>=targetFor(level)*2) 3 else if(score>=targetFor(level)*1.4) 2 else 1
-            val reward=60+stars*20
+            val reward=(60+stars*20)*(if(level%10==0) 2 else 1)
+            val oldStars=prefs.getInt("stars_$level",0)
+            if(stars>oldStars) prefs.edit().putInt("stars_$level",stars).apply()
             coins+=reward; unlocked=maxOf(unlocked,level+1)
             audio.play("win")
             popup="🏆 FASE CONCLUÍDA!  $stars ⭐  +$reward 🪙"
@@ -147,7 +153,7 @@ fun GemQuestGame() {
         if(result.valid && result.points>0) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             board=result.board
-            if(level%5==0) collected += (result.collected["💧"] ?: 0)
+            if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
             audio.play("swap")
             if (result.cascades > 1) audio.play("cascade") else audio.play("match")
             if (result.specialCreated != null) audio.play("special")
@@ -185,7 +191,7 @@ fun GemQuestGame() {
         if(activePower!="hammer" || hammer<=0 || moves<=0) return
         val result=Match3Engine.useHammer(board,r,c)
         board=result.board
-        if(level%5==0) collected += (result.collected["💧"] ?: 0)
+        if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
         audio.play("special")
         score+=result.points; coins+=maxOf(1,result.removed/3)
         hammer--; moves--; activePower=""; selected=null
@@ -203,7 +209,7 @@ fun GemQuestGame() {
             "rainbow" -> if(rainbow>0) {
                 val result=Match3Engine.useRainbow(board)
                 rainbow--; board=result.board
-                if(level%5==0) collected += (result.collected["💧"] ?: 0)
+                if(level%5==0 && level%10!=0) collected += (result.collected["💧"] ?: 0)
                 score+=result.points; coins+=maxOf(1,result.removed/3); moves--
                 audio.play("special")
                 activePower=""; message="BOMBA ARCO-ÍRIS! Todas as pedras da cor dominante foram removidas."
@@ -285,6 +291,10 @@ fun GemQuestGame() {
                 SettingRow("Música de fundo","Trilha original do GemQuest",musicOn){musicOn=it;audio.setMusicEnabled(it);save()}
                 SettingRow("Efeitos sonoros","Combinações, poderes e vitórias",effectsOn){effectsOn=it;audio.setEffectsEnabled(it);save()}
                 Spacer(Modifier.height(18.dp))
+                SettingRow("Texto maior","Aumenta a leitura das peças",largeText){largeText=it;save()}
+                SettingRow("Alto contraste","Destaca melhor as pedras",highContrast){highContrast=it;save()}
+                SettingRow("Reduzir movimento","Animações mais discretas",reduceMotion){reduceMotion=it;save()}
+                Spacer(Modifier.height(10.dp))
                 Text("As tentativas inválidas não gastam jogadas.",color=Color.White,fontSize=13.sp,textAlign=TextAlign.Center)
                 Spacer(Modifier.height(18.dp))
                 BigButton("VOLTAR AO MENU",{screen="home"})
@@ -298,7 +308,7 @@ fun GemQuestGame() {
                         if(n<=300) {
                             val open=n<=unlocked
                             Box(Modifier.weight(1f).padding(4.dp).height(60.dp).background(if(open)gold else Color(0x884A4E78),RoundedCornerShape(14.dp)).clickable(enabled=open){startLevel(n)},contentAlignment=Alignment.Center) {
-                                Text(if(open)"⭐\n$n" else "🔒",color=if(open)Color(0xFF32145F) else Color.White,fontWeight=FontWeight.Black,textAlign=TextAlign.Center)
+                                Text(if(open)"${"⭐".repeat(prefs.getInt("stars_$n",0))}\n$n" else "🔒",color=if(open)Color(0xFF32145F) else Color.White,fontWeight=FontWeight.Black,textAlign=TextAlign.Center)
                             }
                         } else Spacer(Modifier.weight(1f).padding(4.dp).height(60.dp))
                     }
@@ -330,22 +340,30 @@ fun GemQuestGame() {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Stat("PONTOS",score.toString(),Modifier.weight(1f));Stat("META",if(level%5==0) "$collected/${collectGoal(level)}" else targetFor(level).toString(),Modifier.weight(1f));Stat("JOGADAS",moves.toString(),Modifier.weight(1f))
+                    Stat("PONTOS",score.toString(),Modifier.weight(1f));Stat("META",if(level%5==0 && level%10!=0) "$collected/${collectGoal(level)}" else targetFor(level).toString(),Modifier.weight(1f));Stat("JOGADAS",moves.toString(),Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(message,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center) {
+                    Text("💡 DICA",color=gold,fontWeight=FontWeight.Black,modifier=Modifier.background(Color(0xAA20234F),RoundedCornerShape(14.dp)).clickable {
+                        hintPair=Match3Engine.findHint(board)
+                        if(hintPair!=null){popup="DICA: mova a pedra destacada";audio.play("select")}
+                        else {board=Match3Engine.shuffle();popup="Tabuleiro reorganizado"}
+                        scope.launch { delay(2200); hintPair=null }
+                    }.padding(horizontal=18.dp,vertical=8.dp))
+                }
                 Spacer(Modifier.height(8.dp))
                 Box(contentAlignment=Alignment.TopCenter) {
                     Column(Modifier.fillMaxWidth().shadow(12.dp,RoundedCornerShape(18.dp)).background(Color(0xDD151D43),RoundedCornerShape(18.dp)).padding(5.dp)) {
                         board.forEachIndexed { r,row ->
                             Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                                 row.forEachIndexed { c,gem ->
-                                    val chosen=selected==(r to c)
+                                    val chosen=selected==(r to c) || hintPair?.first==(r to c) || hintPair?.second==(r to c)
                                     val special=gem.contains("~") || gem=="🌈"
                                     val scale by animateFloatAsState(if(chosen)1.13f else if(special)1.09f else 1f,
-                                        animationSpec=spring(dampingRatio=Spring.DampingRatioMediumBouncy,stiffness=Spring.StiffnessMediumLow),label="gem")
+                                        animationSpec=if(reduceMotion) tween(1) else spring(dampingRatio=Spring.DampingRatioMediumBouncy,stiffness=Spring.StiffnessMediumLow),label="gem")
                                     val tileTint by androidx.compose.animation.animateColorAsState(
-                                        if(chosen) Color(0xFFFFE77A) else if(special) Color(0xFF8D55E8) else Color(0xFF293B72),
+                                        if(chosen) Color(0xFFFFFF80) else if(special) Color(0xFF8D55E8) else if(highContrast) Color(0xFF101010) else Color(0xFF293B72),
                                         animationSpec=tween(180),label="gemTint"
                                     )
                                     var drag by remember{mutableStateOf(Offset.Zero)}
@@ -373,7 +391,7 @@ fun GemQuestGame() {
                                             else {
                                                 val from=selected
                                                 if(from!=null && (abs(from.first-r)+abs(from.second-c)==1)) makeMove(from.first,from.second,r,c)
-                                                else selected=r to c
+                                                else { selected=r to c; audio.play("select") }
                                             }
                                         },contentAlignment=Alignment.Center) {
                                             AnimatedContent(
@@ -384,7 +402,7 @@ fun GemQuestGame() {
                                                 },
                                                 label="gem-change"
                                             ) { face ->
-                                                Text(face,fontSize=if(special)32.sp else 30.sp,fontWeight=FontWeight.Black)
+                                                Text(face,fontSize=if(largeText) if(special)38.sp else 36.sp else if(special)32.sp else 30.sp,fontWeight=FontWeight.Black)
                                             }
                                         }
                                 }

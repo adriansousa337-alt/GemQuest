@@ -26,6 +26,34 @@ class Match3EngineTest {
     }
 
     @Test
+    fun initialBoardHasNoMatchesButHasAPlayableMove() {
+        val board = Match3Engine.newBoard()
+        assertFalse(Match3Engine.checkMatch(board))
+        assertTrue(Match3Engine.hasAvailableMove(board))
+        assertTrue(Match3Engine.findMatches(board).isEmpty())
+    }
+
+    @Test
+    fun adjacentSwapWithoutAThreeMatchIsRejected() {
+        val colors = listOf("💎", "🔥", "💧", "🌿", "⚡", "🔮")
+        val board = List(8) { r ->
+            List(8) { c -> colors[(r * 3 + c * 2) % colors.size] }
+        }
+        assertTrue(Match3Engine.isAdjacent(0, 0, 0, 1))
+        val result = Match3Engine.swap(board, 0, 0, 0, 1)
+        assertFalse(result.valid)
+        assertEquals(board, result.board)
+        assertEquals(0, result.points)
+    }
+
+    @Test
+    fun malformedBoardIsSafelyRejected() {
+        assertFalse(Match3Engine.hasAvailableMove(listOf(listOf("💎"))))
+        assertFalse(Match3Engine.checkMatch(listOf(listOf("💎"))))
+        assertFalse(Match3Engine.swap(listOf(listOf("💎")), 0, 0, 0, 1).valid)
+    }
+
+    @Test
     fun matchingSwapResolvesBoardAndAwardsPoints() {
         val colors = listOf("💎", "🔥", "💧", "🌿", "⚡", "🔮")
         val mutable = MutableList(8) { r ->

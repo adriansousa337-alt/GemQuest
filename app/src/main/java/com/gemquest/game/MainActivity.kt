@@ -348,6 +348,11 @@ fun GemQuestGame() {
                     HomeTile("🎁","DIÁRIO","Ganhe moedas",Modifier.weight(1f)){screen="daily"}
                     HomeTile("🏆","TROFÉUS","Seus recordes",Modifier.weight(1f)){screen="rank"}
                 }
+                Spacer(Modifier.height(9.dp))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    HomeTile("🛍️","LOJA MÁGICA","Compre poderes",Modifier.weight(1f)){screen="shop"}
+                    HomeTile("📖","CAPÍTULOS","10 mundos mágicos",Modifier.weight(1f)){screen="map"}
+                }
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth().background(Color(0xAA102B40),RoundedCornerShape(18.dp)).padding(horizontal=14.dp,vertical=8.dp),
                     horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
@@ -408,6 +413,18 @@ fun GemQuestGame() {
                 },if(dailyClaimed)Color.Gray else gold)
                 Spacer(Modifier.height(10.dp)); BigButton("VOLTAR",{screen="home"})
             }
+            "shop" -> Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                Header("🛍️ LOJA MÁGICA","Troque moedas por poderes para sua aventura")
+                Spacer(Modifier.height(10.dp))
+                Text("SEU SALDO  🪙 $coins",color=gold,fontSize=20.sp,fontWeight=FontWeight.Black)
+                Spacer(Modifier.height(16.dp))
+                ShopOffer("🔨","Martelo arcano","Remove uma área de pedras",80,hammer){if(coins>=80){coins-=80;hammer++;save();audio.play("special")}else popup="Moedas insuficientes"}
+                ShopOffer("🔀","Redemoinho","Embaralha o tabuleiro",65,shuffle){if(coins>=65){coins-=65;shuffle++;save();audio.play("special")}else popup="Moedas insuficientes"}
+                ShopOffer("🌈","Orbe prismático","Destrói todas as pedras da cor dominante",140,rainbow){if(coins>=140){coins-=140;rainbow++;save();audio.play("win")}else popup="Moedas insuficientes"}
+                Spacer(Modifier.height(14.dp))
+                Text("Ganhe moedas concluindo fases e coletando recompensas diárias.",color=pale,fontSize=12.sp,textAlign=TextAlign.Center)
+                Spacer(Modifier.height(12.dp)); BigButton("VOLTAR AO MENU",{screen="home"})
+            }
             "rank" -> Column(Modifier.fillMaxSize().statusBarsPadding().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                 Header("🏆 RECORDES","Ranking local deste aparelho")
                 Text("🥇",fontSize=54.sp); Text("MELHOR PONTUAÇÃO",color=pale,fontWeight=FontWeight.Bold)
@@ -423,6 +440,19 @@ fun GemQuestGame() {
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Stat("PONTOS",score.toString(),Modifier.weight(1f));Stat("META",when { level%10==0 -> score.toString()+"/"+targetFor(level); level%5==0 -> "$collected/${collectGoal(level)} ${collectGemForLevel(level)}"; level%7==0 -> "$comboCount/2 🔥"; level%9==0 -> "$specialCount/1 ✨"; else -> score.toString()+"/"+targetFor(level) },Modifier.weight(1f));Stat("JOGADAS",moves.toString(),Modifier.weight(1f))
+                }
+                if(level%10==0) {
+                    Spacer(Modifier.height(8.dp))
+                    Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF652D53),Color(0xFF2C275E))),RoundedCornerShape(15.dp)).padding(10.dp)) {
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                            Text("🐉 GUARDIÃO DO CAPÍTULO",color=Color(0xFFFFDFA0),fontSize=11.sp,fontWeight=FontWeight.Black)
+                            Text("${(100-(score*100/targetFor(level)).coerceIn(0,100))}% VIDA",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Box(Modifier.fillMaxWidth().height(9.dp).background(Color(0xFF271D40),CircleShape)) {
+                            Box(Modifier.fillMaxWidth((1f-score.toFloat()/targetFor(level)).coerceIn(0f,1f)).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFFFF795B),Color(0xFFFFD05B))),CircleShape))
+                        }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(message,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
@@ -662,6 +692,21 @@ fun GemQuestGame() {
     }
 }
 
+@Composable private fun ShopOffer(icon:String,title:String,description:String,price:Int,owned:Int,onBuy:()->Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical=6.dp).shadow(6.dp,RoundedCornerShape(18.dp))
+        .background(Brush.linearGradient(listOf(Color(0xEE263C70),Color(0xEE3E356F))),RoundedCornerShape(18.dp)).padding(12.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        Text(icon,fontSize=34.sp,modifier=Modifier.padding(end=12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title,color=Color.White,fontWeight=FontWeight.Black,fontSize=14.sp)
+            Text(description,color=pale,fontSize=10.sp)
+            Text("Você tem: $owned",color=Color(0xFFFFE39A),fontSize=10.sp,fontWeight=FontWeight.Bold)
+        }
+        Button(onClick=onBuy,colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFFFD65B)),shape=RoundedCornerShape(13.dp)) {
+            Text("🪙 $price",color=Color(0xFF30204D),fontWeight=FontWeight.Black)
+        }
+    }
+}
 @Composable private fun HomeStat(icon:String,value:String,label:String,modifier:Modifier) {
     Column(modifier.background(Color(0xAA171B48),RoundedCornerShape(17.dp)).padding(vertical=12.dp),
         horizontalAlignment=Alignment.CenterHorizontally) {

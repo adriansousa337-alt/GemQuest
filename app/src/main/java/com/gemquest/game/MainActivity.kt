@@ -68,6 +68,11 @@ class MainActivity : ComponentActivity() {
 fun GemQuestGame() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("gemquest_save", Context.MODE_PRIVATE) }
+    LaunchedEffect(Unit) {
+        if (!prefs.getBoolean("audio_tuned_v2", false)) {
+            prefs.edit().putBoolean("effects", false).putBoolean("audio_tuned_v2", true).apply()
+        }
+    }
     val audio = remember { GameAudio(context) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current

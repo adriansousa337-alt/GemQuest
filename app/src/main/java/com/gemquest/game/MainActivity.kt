@@ -3,24 +3,32 @@ package com.gemquest.game
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.random.Random
 
 private val gems = listOf("💎", "🔥", "💧", "🌿", "⚡", "🔮")
-private val bg = Color(0xFF10152E)
-private val panel = Color(0xFF20294B)
+private val navy = Color(0xFF090D20)
+private val panel = Color(0xFF171F3D)
+private val gold = Color(0xFFFFD36A)
+private val muted = Color(0xFF9EACD2)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,82 +44,204 @@ fun GemQuestGame() {
     var score by remember { mutableIntStateOf(0) }
     var moves by remember { mutableIntStateOf(25) }
     var level by remember { mutableIntStateOf(1) }
-    var message by remember { mutableStateOf("Combine 3 ou mais elementos!") }
+    var message by remember { mutableStateOf("Combine 3 elementos iguais para liberar magia!") }
 
     fun restart() {
-        board = newBoard(); selected = null; score = 0; moves = 25
-        message = "Combine 3 ou mais elementos!"
+        board = newBoard()
+        selected = null
+        score = 0
+        moves = 25
+        message = "Combine 3 elementos iguais para liberar magia!"
     }
 
     fun tap(r: Int, c: Int) {
         if (moves <= 0) return
         val old = selected
-        if (old == null) { selected = r to c; return }
-        if (old == (r to c)) { selected = null; return }
-        if (kotlin.math.abs(old.first-r) + kotlin.math.abs(old.second-c) != 1) {
-            selected = r to c; return
+        if (old == null) {
+            selected = r to c
+            return
+        }
+        if (old == (r to c)) {
+            selected = null
+            return
+        }
+        if (kotlin.math.abs(old.first - r) + kotlin.math.abs(old.second - c) != 1) {
+            selected = r to c
+            return
         }
         val swapped = board.map { it.toMutableList() }.toMutableList()
-        val tmp = swapped[r][c]; swapped[r][c] = swapped[old.first][old.second]; swapped[old.first][old.second] = tmp
+        val tmp = swapped[r][c]
+        swapped[r][c] = swapped[old.first][old.second]
+        swapped[old.first][old.second] = tmp
         val result = clearMatches(swapped)
         if (result.second > 0) {
             board = result.first
             score += result.second * 100
             moves--
-            message = "Boa! +${result.second * 100} pontos"
-            if (score >= level * 1500) { level++; message = "Fase ${level-1} concluída! Próxima fase!" }
+            message = "✨ Combinação mágica! +${result.second * 100} pontos"
+            if (score >= level * 1500) {
+                level++
+                message = "🏆 Fase ${level - 1} concluída! Você avançou!"
+            }
         } else {
-            message = "Ainda não! Tente outra combinação."
+            message = "Essa troca não formou combinação. Tente outra!"
         }
         selected = null
     }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF202B58), bg)))) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("✨ GEM QUEST ✨", color = Color(0xFFFFD76A), fontSize = 29.sp, fontWeight = FontWeight.Black)
-            Text("A aventura dos elementos mágicos", color = Color(0xFFCFD8FF), fontSize = 13.sp)
-            Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard("FASE", "$level", Modifier.weight(1f))
-                StatCard("PONTOS", "$score", Modifier.weight(1f))
-                StatCard("JOGADAS", "$moves", Modifier.weight(1f))
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(Color(0xFF222D62), Color(0xFF111936), navy)
+            )
+        )
+    ) {
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("GEM QUEST", color = gold, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("A LENDAS DOS ELEMENTOS", color = Color(0xFFB8C5F0), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                }
+                Box(
+                    Modifier.background(Color(0x22FFD36A), CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text("✦ MODO AVENTURA", color = gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
+
             Spacer(Modifier.height(18.dp))
-            Text(message, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth().background(Color(0xAA0A1028), RoundedCornerShape(18.dp)).padding(7.dp)) {
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                StatCard("FASE", level.toString(), "🏆", Modifier.weight(1f))
+                StatCard("PONTOS", score.toString(), "⭐", Modifier.weight(1.25f))
+                StatCard("JOGADAS", moves.toString(), "⚡", Modifier.weight(1f))
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xFF202B50), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 13.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("✧", color = gold, fontSize = 20.sp)
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    message,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(Modifier.height(13.dp))
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("TABULEIRO MÁGICO", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                Text("8 × 8", color = muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(8.dp))
+
+            Column(
+                Modifier.fillMaxWidth()
+                    .shadow(16.dp, RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.verticalGradient(listOf(Color(0xFF27365F), Color(0xFF111A36))),
+                        RoundedCornerShape(22.dp)
+                    )
+                    .padding(7.dp)
+            ) {
                 board.forEachIndexed { r, row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         row.forEachIndexed { c, gem ->
                             val isSelected = selected == (r to c)
+                            val scale by animateFloatAsState(if (isSelected) 1.08f else 1f, label = "gemScale")
                             Box(
-                                Modifier.weight(1f).aspectRatio(1f)
-                                    .background(if (isSelected) Color(0xFFFFD76A) else panel, RoundedCornerShape(10.dp))
-                                    .clickable { tap(r,c) },
+                                Modifier.weight(1f).aspectRatio(1f).scale(scale)
+                                    .padding(1.dp)
+                                    .shadow(if (isSelected) 8.dp else 1.dp, RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (isSelected) Brush.linearGradient(listOf(Color(0xFFFFEBA8), gold))
+                                        else Brush.linearGradient(listOf(Color(0xFF34436D), Color(0xFF202B4D))),
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable { tap(r, c) },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(gem, fontSize = 25.sp)
+                                Text(gem, fontSize = 23.sp)
                             }
                         }
                     }
                     if (r != 7) Spacer(Modifier.height(4.dp))
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            Text("Toque em uma peça e depois em uma vizinha para trocar.", color = Color(0xFFCFD8FF), fontSize = 12.sp)
+
+            Spacer(Modifier.height(11.dp))
+            Text(
+                "TOQUE EM DUAS PEÇAS VIZINHAS PARA TROCAR",
+                color = muted,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                textAlign = TextAlign.Center
+            )
+
             Spacer(Modifier.weight(1f))
-            Button(onClick = { restart() }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFC94A)), modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
-                Text("NOVO JOGO", color = Color(0xFF25203A), fontWeight = FontWeight.Black, fontSize = 16.sp)
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = { selected = null },
+                    modifier = Modifier.weight(0.85f).height(52.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    border = BorderStroke(1.dp, Color(0xFF7182B6)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) {
+                    Text("LIMPAR", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = { restart() },
+                    modifier = Modifier.weight(1.4f).height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = gold),
+                    shape = RoundedCornerShape(15.dp),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 5.dp)
+                ) {
+                    Text("↻  NOVO JOGO", color = Color(0xFF28213B), fontWeight = FontWeight.Black, fontSize = 14.sp)
+                }
             }
+            Spacer(Modifier.height(7.dp))
         }
     }
 }
 
 @Composable
-private fun StatCard(label: String, value: String, modifier: Modifier) {
-    Column(modifier.background(panel, RoundedCornerShape(14.dp)).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = Color(0xFF9EABD9), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Text(value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+private fun StatCard(label: String, value: String, symbol: String, modifier: Modifier) {
+    Column(
+        modifier.shadow(5.dp, RoundedCornerShape(15.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF29365F), panel)), RoundedCornerShape(15.dp))
+            .padding(vertical = 10.dp, horizontal = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(symbol, fontSize = 11.sp)
+            Spacer(Modifier.width(4.dp))
+            Text(label, color = muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(value, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
@@ -122,21 +252,24 @@ private fun clearMatches(input: MutableList<MutableList<String>>): Pair<List<Lis
     var total = 0
     var changed: Boolean
     do {
-        val remove = mutableSetOf<Pair<Int,Int>>()
+        val remove = mutableSetOf<Pair<Int, Int>>()
         for (r in 0..7) for (c in 0..7) {
             val g = b[r][c]
-            if (c <= 5 && b[r][c+1] == g && b[r][c+2] == g) {
-                var k = c; while (k < 8 && b[r][k] == g) { remove.add(r to k); k++ }
+            if (c <= 5 && b[r][c + 1] == g && b[r][c + 2] == g) {
+                var k = c
+                while (k < 8 && b[r][k] == g) { remove.add(r to k); k++ }
             }
-            if (r <= 5 && b[r+1][c] == g && b[r+2][c] == g) {
-                var k = r; while (k < 8 && b[k][c] == g) { remove.add(k to c); k++ }
+            if (r <= 5 && b[r + 1][c] == g && b[r + 2][c] == g) {
+                var k = r
+                while (k < 8 && b[k][c] == g) { remove.add(k to c); k++ }
             }
         }
         changed = remove.isNotEmpty()
         if (changed) {
             total += remove.size
             for (c in 0..7) {
-                val remaining = (0..7).map { b[it][c] }.filterIndexed { index, _ -> (index to c) !in remove }
+                val remaining = (0..7).map { b[it][c] }
+                    .filterIndexed { index, _ -> (index to c) !in remove }
                 val filled = List(8 - remaining.size) { gems.random() } + remaining
                 for (r in 0..7) b[r][c] = filled[r]
             }
